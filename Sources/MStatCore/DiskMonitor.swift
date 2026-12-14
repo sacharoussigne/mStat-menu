@@ -28,7 +28,8 @@ public final class DiskMonitor {
 
     public init() {}
 
-    public func sample() -> DiskSnapshot {
+    /// - Parameter includeIO: read the I/O counters. When skipped, the next rate starts fresh.
+    public func sample(includeIO: Bool = true) -> DiskSnapshot {
         var snap = DiskSnapshot()
         // Volume capacity changes slowly and the "important usage" value is an IPC to the
         // CacheDelete daemon: refresh every 2 min.
@@ -39,6 +40,10 @@ public final class DiskMonitor {
         snap.volumes = lastVolumes
 
         let now = Date()
+        guard includeIO else {
+            lastCounters = nil
+            return snap
+        }
         let counters = Self.readIOCounters()
         if let last = lastCounters, let t = lastTime {
             let dt = now.timeIntervalSince(t)

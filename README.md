@@ -12,13 +12,21 @@ open build/mStat.app
 swift run mstat-dump         # prints every metric once, for debugging
 ```
 
-Settings (gear icon in any panel): show/hide items, refresh interval, launch at login.
-Reorder items with ⌘ + drag in the menu bar.
+Settings (gear icon in any panel) has one page per module:
+- turn the module on or off;
+- build its menu bar item from elements (label, icon, value, bar, vertical bar, history, cores, ring, rates):
+  "+" adds one, click an element to edit or remove it, drag to reorder;
+- show, hide and reorder the cards of its detail panel.
+
+Module order in the sidebar is the menu bar order. The layout is saved as JSON in the `layout.v1` default.
+Only data that a visible element or card uses is collected (see `SamplingNeeds`): hiding the sensors module
+and every temperature element stops SMC reads entirely.
 
 ## Layout
 
 - `Sources/MStatCore`: monitors without UI (CPU ticks, VM stats, disk I/O, SMC reader, processes).
-- `Sources/MStatApp`: AppKit status items + SwiftUI panels.
+- `Sources/MStatLayout`: user layout model, element catalog and `SamplingNeeds` (pure Swift, tested).
+- `Sources/MStatApp`: AppKit status items + SwiftUI panels and settings.
 - `Sources/CPrivate`: declarations for the private IOKit HID temperature API.
 - `Sources/mstat-dump`: debug CLI.
 

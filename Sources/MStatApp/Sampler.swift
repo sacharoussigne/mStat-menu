@@ -1,6 +1,7 @@
 import Combine
 import Foundation
 import MStatCore
+import MStatLayout
 
 struct History {
     let capacity: Int
@@ -18,9 +19,10 @@ struct Sample {
     var cpu: CPUSnapshot
     var memory: MemorySnapshot
     var disk: DiskSnapshot
-    var sensors: SensorsSnapshot
+    // nil = not collected this tick (nothing on screen needs it): keep the previous value.
+    var sensors: SensorsSnapshot?
     var gpu: Double?
-    var network: NetworkSnapshot
+    var network: NetworkSnapshot?
     var topCPU: [ProcessUsage]?
     var topMemory: [ProcessUsage]?
     var topDisk: [ProcessUsage]?
@@ -32,10 +34,11 @@ final class SamplingEngine: @unchecked Sendable {
     private var cpu: CPUMonitor!
     private var memory: MemoryMonitor!
     private var disk: DiskMonitor!
-    private var sensors: SensorsMonitor!
     private var processes: ProcessMonitor!
-    private var gpu: GPUMonitor!
-    private var network: NetworkMonitor!
+    // Created on first use: SMC key discovery (~0.4 s) and CoreWLAN only run if something displays them.
+    private lazy var sensors = SensorsMonitor()
+    private lazy var gpu = GPUMonitor()
+    private lazy var network = NetworkMonitor()
     private var processesWereSampled = false
 
     init() {
@@ -43,10 +46,7 @@ final class SamplingEngine: @unchecked Sendable {
             cpu = CPUMonitor()
             memory = MemoryMonitor()
             disk = DiskMonitor()
-            sensors = SensorsMonitor()   // ~0.4 s SMC key discovery, kept off the main thread
             processes = ProcessMonitor()
-            gpu = GPUMonitor()
-            network = NetworkMonitor()
         }
     }
 
@@ -55,12 +55,14 @@ final class SamplingEngine: @unchecked Sendable {
         queue.async { [self] in network.invalidateDetails() }
     }
 
-    func sample(includeProcesses: Bool, completion: @escaping @Sendable (Sample) -> Void) {
+    /// Runs only the collectors `needs` asks for.
+    func sample(needs: SamplingNeeds, completion: @escaping @Sendable (Sample) -> Void) {
         queue.async { [self] in
-            var s = Sample(cpu: cpu.sample(), memory: memory.sample(), disk: disk.sample(),
-                           sensors: sensors.sample(detailed: includeProcesses), gpu: gpu.sample(),
-                           network: network.sample())
-            if includeProcesses {
+            var s = Sample(cpu: cpu.sample(), memory: memory.sample(), disk: disk.sample(includeIO: needs.diskIO),
+                           sensors: needs.sensors ? sensors.sample(detailed: needs.sensorsDetailed) : nil,
+                           gpu: needs.gpu ? gpu.sample() : nil,
+                           network: needs.network ? network.sample() : nil)
+            if needs.processes {
                 let list = processes.sample()
                 if processesWereSampled {
                     s.topCPU = Array(list.sorted { $0.cpu > $1.cpu }.prefix(6))
@@ -97,6 +99,7 @@ final class Sampler: ObservableObject {
     private(set) var cpuSystemHistory = History()
     private(set) var gpuHistory = History()
     private(set) var memoryHistory = History()
+    private(set) var pressureHistory = History()
     private(set) var readHistory = History()
     private(set) var writeHistory = History()
     private(set) var cpuTempHistory = History()
@@ -105,8 +108,10 @@ final class Sampler: ObservableObject {
     /// Fires once per tick, after all values are updated (menu bar redraw).
     let didUpdate = PassthroughSubject<Void, Never>()
 
-    /// Number of open detail panels. Process sampling runs only when > 0.
-    var detailsVisible = 0
+    /// Current user layout and open panel: they decide which collectors run (see SamplingNeeds).
+    var layout = MenuLayout.standard
+    var openPanel: MetricKind?
+    var needs: SamplingNeeds { SamplingNeeds.compute(layout: layout, openPanel: openPanel) }
 
     private let engine = SamplingEngine()
     private var timer: Timer?
@@ -143,7 +148,7 @@ final class Sampler: ObservableObject {
     }
 
     func tick() {
-        engine.sample(includeProcesses: detailsVisible > 0) { [weak self] s in
+        engine.sample(needs: needs) { [weak self] s in
             DispatchQueue.main.async { self?.apply(s) }
         }
     }
@@ -155,22 +160,29 @@ final class Sampler: ObservableObject {
         cpu = s.cpu
         memory = s.memory
         disk = s.disk
-        sensors = s.sensors
-        gpu = s.gpu
-        network = s.network
-        uploadHistory.append(s.network.uploadBytesPerSec)
-        downloadHistory.append(s.network.downloadBytesPerSec)
+        if let sensors = s.sensors {
+            self.sensors = sensors
+            if let t = sensors.cpuAverage { cpuTempHistory.append(t) }
+            if let f = sensors.fans.first { fanHistory.append(f.rpm) }
+        }
+        if let gpu = s.gpu {
+            self.gpu = gpu
+            gpuHistory.append(gpu)
+        }
+        if let network = s.network {
+            self.network = network
+            uploadHistory.append(network.uploadBytesPerSec)
+            downloadHistory.append(network.downloadBytesPerSec)
+        }
         if let p = s.topCPU { topCPU = p }
         if let p = s.topMemory { topMemory = p }
         if let p = s.topDisk { topDisk = p }
         cpuHistory.append(s.cpu.total)
         cpuUserHistory.append(s.cpu.user)
         cpuSystemHistory.append(s.cpu.system)
-        gpuHistory.append(s.gpu ?? 0)
         memoryHistory.append(s.memory.usedFraction)
+        pressureHistory.append(s.memory.pressure)
         readHistory.append(s.disk.readBytesPerSec)
         writeHistory.append(s.disk.writeBytesPerSec)
-        if let t = s.sensors.cpuAverage { cpuTempHistory.append(t) }
-        if let f = s.sensors.fans.first { fanHistory.append(f.rpm) }
     }
 }

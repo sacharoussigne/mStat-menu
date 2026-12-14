@@ -16,9 +16,11 @@ let package = Package(
             dependencies: ["CPrivate"],
             linkerSettings: [.linkedFramework("IOKit")]
         ),
-        .executableTarget(name: "MStatApp", dependencies: ["MStatCore"]),
+        // Pure Swift model of the user layout (menu bar elements, panel sections), testable.
+        .target(name: "MStatLayout"),
+        .executableTarget(name: "MStatApp", dependencies: ["MStatCore", "MStatLayout"]),
         .executableTarget(name: "mstat-dump", dependencies: ["MStatCore"]),
-        .testTarget(name: "MStatCoreTests", dependencies: ["MStatCore"]),
+        .testTarget(name: "MStatCoreTests", dependencies: ["MStatCore", "MStatLayout"]),
     ],
     swiftLanguageModes: [.v5]
 )

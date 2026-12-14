@@ -2,26 +2,44 @@ import AppKit
 import SwiftUI
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var sampler: Sampler!
+    private var store: LayoutStore!
     private var statusBar: StatusBarController!
     private var settingsWindow: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         Settings.register()
+        store = LayoutStore()
         sampler = Sampler()
-        statusBar = StatusBarController(sampler: sampler)
+        statusBar = StatusBarController(sampler: sampler, store: store)
         NotificationCenter.default.addObserver(forName: .openSettings, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.showSettings() }
         }
     }
 
+    /// Drop the closed settings window: its live previews would keep redrawing on every tick.
+    nonisolated func windowWillClose(_ notification: Notification) {
+        MainActor.assumeIsolated {
+            guard (notification.object as? NSWindow) === settingsWindow else { return }
+            settingsWindow?.contentViewController = nil
+            settingsWindow = nil
+        }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        store?.flush()
+    }
+
     private func showSettings() {
         if settingsWindow == nil {
-            let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView()))
+            let root = SettingsView().environmentObject(store).environmentObject(sampler)
+            let window = NSWindow(contentViewController: NSHostingController(rootView: root))
             window.title = "Réglages mStat"
-            window.styleMask = [.titled, .closable]
+            window.styleMask = [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView]
+            window.setContentSize(NSSize(width: 820, height: 600))
             window.isReleasedWhenClosed = false
+            window.delegate = self
             window.center()
             settingsWindow = window
         }

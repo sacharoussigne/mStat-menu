@@ -1,3 +1,4 @@
+import MStatLayout
 import MStatCore
 import SwiftUI
 
@@ -8,50 +9,74 @@ struct NetworkPanel: View {
     @ObservedObject private var location = LocationAccess.shared
 
     var body: some View {
-        let n = sampler.network
-        PanelContainer {
-            Card {
-                HStack {
-                    BigRate(bytesPerSec: n.uploadBytesPerSec, label: "Envoi", color: theme.write)
-                    Spacer()
-                    BigRate(bytesPerSec: n.downloadBytesPerSec, label: "Réception", color: theme.read)
-                }
-                .padding(.horizontal, 16)
-                MirroredBars(up: sampler.uploadHistory.values, down: sampler.downloadHistory.values,
-                             upColor: theme.write, downColor: theme.read)
-                HStack {
-                    Text("Pic envoi \(Fmt.rate(sampler.uploadHistory.values.max() ?? 0))")
-                    Spacer()
-                    Text("Pic réception \(Fmt.rate(sampler.downloadHistory.values.max() ?? 0))")
-                }
-                .font(.system(size: 11).monospacedDigit())
-                .foregroundStyle(.secondary)
-            }
-
-            interfaceCard(n.interface)
-
-            Card("Adresses IP") {
-                LegendRow(color: nil, label: "IPv4", value: n.ipv4 ?? "–")
-                if let v6 = n.ipv6 {
-                    LegendRow(color: nil, label: "IPv6", value: v6)
-                        .truncationMode(.middle)
-                }
-                LegendRow(color: nil, label: "Routeur", value: n.router ?? "–")
-            }
-
-            Card("IP publique") {
-                publicIPRow
-            }
-
-            Card("Depuis le démarrage") {
-                LegendRow(color: theme.read, label: "Reçu", value: Fmt.diskBytes(n.totalReceived))
-                LegendRow(color: theme.write, label: "Envoyé", value: Fmt.diskBytes(n.totalSent))
+        SectionedPanel(kind: .network) { id in
+            switch id {
+            case .netRates: netRatesSection
+            case .netInterface: netInterfaceSection
+            case .netAddresses: netAddressesSection
+            case .netPublicIP: netPublicIPSection
+            case .netTotals: netTotalsSection
+            default: EmptyView()
             }
         }
         .onAppear {
             location.onGranted = { [weak sampler] in sampler?.refreshNetworkDetails() }
             sampler.refreshNetworkDetails()   // details refresh only every 30 s otherwise
         }
+    }
+
+    @ViewBuilder private var netRatesSection: some View {
+        let n = sampler.network
+        Card {
+            HStack {
+                BigRate(bytesPerSec: n.uploadBytesPerSec, label: "Envoi", color: theme.write)
+                Spacer()
+                BigRate(bytesPerSec: n.downloadBytesPerSec, label: "Réception", color: theme.read)
+            }
+            .padding(.horizontal, 16)
+            MirroredBars(up: sampler.uploadHistory.values, down: sampler.downloadHistory.values,
+                         upColor: theme.write, downColor: theme.read)
+            HStack {
+                Text("Pic envoi \(Fmt.rate(sampler.uploadHistory.values.max() ?? 0))")
+                Spacer()
+                Text("Pic réception \(Fmt.rate(sampler.downloadHistory.values.max() ?? 0))")
+            }
+            .font(.system(size: 11).monospacedDigit())
+            .foregroundStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder private var netInterfaceSection: some View {
+        let n = sampler.network
+        interfaceCard(n.interface)
+    }
+
+    @ViewBuilder private var netAddressesSection: some View {
+        let n = sampler.network
+        Card("Adresses IP") {
+            LegendRow(color: nil, label: "IPv4", value: n.ipv4 ?? "–")
+            if let v6 = n.ipv6 {
+                LegendRow(color: nil, label: "IPv6", value: v6)
+                    .truncationMode(.middle)
+            }
+            LegendRow(color: nil, label: "Routeur", value: n.router ?? "–")
+        }
+    }
+
+    @ViewBuilder private var netPublicIPSection: some View {
+        let n = sampler.network
+        Card("IP publique") {
+            publicIPRow
+        }
+    }
+
+    @ViewBuilder private var netTotalsSection: some View {
+        let n = sampler.network
+        Card("Depuis le démarrage") {
+            LegendRow(color: theme.read, label: "Reçu", value: Fmt.diskBytes(n.totalReceived))
+            LegendRow(color: theme.write, label: "Envoyé", value: Fmt.diskBytes(n.totalSent))
+        }
+    
     }
 
     @ViewBuilder
