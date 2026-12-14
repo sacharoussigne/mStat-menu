@@ -13,20 +13,18 @@ struct SensorsPanel: View {
         let fan = s.fans.first
         PanelContainer {
             Card {
-                HStack {
+                EvenRow {
                     tempRing(s.cpuAverage, caption: "CPU")
-                    Spacer()
                     tempRing(s.gpuAverage, caption: "GPU")
-                    Spacer()
                     if let fan {
                         RingGauge(fraction: fan.fraction, color: theme.fan,
                                   value: fan.rpm > 0 ? String(format: "%.0f", fan.rpm) : "OFF",
-                                  caption: fan.rpm > 0 ? "tr/min" : "Ventilo", size: 82)
+                                  caption: fan.rpm > 0 ? "tr/min" : "Ventilo", size: 80)
                     } else {
-                        RingGauge(fraction: 0, color: theme.fan, value: "–", caption: "Ventilo", size: 82)
+                        RingGauge(fraction: 0, color: theme.fan, value: "–", caption: "Ventilo", size: 80)
                     }
                 }
-                .padding(.horizontal, 4)
+                .padding(.vertical, 2)
             }
 
             if let fan {
@@ -95,6 +93,6 @@ struct SensorsPanel: View {
     private func tempRing(_ c: Double?, caption: String) -> some View {
         RingGauge(fraction: c.map(Theme.temperatureFraction) ?? 0,
                   color: c.map(theme.temperature) ?? theme.track,
-                  value: Fmt.temp(c), caption: caption, size: 82)
+                  value: Fmt.temp(c), caption: caption, size: 80)
     }
 }

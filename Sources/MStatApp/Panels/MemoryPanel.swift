@@ -9,17 +9,14 @@ struct MemoryPanel: View {
         let total = Double(max(m.total, 1))
         PanelContainer {
             Card {
-                HStack {
-                    Spacer()
+                EvenRow {
                     RingGauge(fraction: m.pressure, color: theme.level(m.pressure),
                               value: Fmt.percentNumber(m.pressure), unit: "%", caption: "Pression", size: 104)
-                    Spacer()
                     RingGauge(segments: [
                         RingSegment(fraction: Double(m.app) / total, color: theme.app),
                         RingSegment(fraction: Double(m.wired) / total, color: theme.wired),
                         RingSegment(fraction: Double(m.compressed) / total, color: theme.compressed),
                     ], value: Fmt.percentNumber(m.usedFraction), unit: "%", caption: "Mémoire", size: 104)
-                    Spacer()
                 }
                 .padding(.vertical, 4)
             }

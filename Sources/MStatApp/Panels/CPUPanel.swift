@@ -20,17 +20,18 @@ struct CPUPanel: View {
             }
 
             Card {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 5), spacing: 6) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 5), spacing: 10) {
                     ForEach(Array(cpu.perCore.enumerated()), id: \.offset) { i, usage in
                         RingGauge(fraction: usage,
                                   color: cpu.isEfficiencyCore(i) ? theme.efficiency : theme.performance,
-                                  size: 30, lineWidth: 4)
+                                  size: 40, lineWidth: 5)
                             .help(String(format: "%@ %d : %.0f %%",
                                          cpu.isEfficiencyCore(i) ? "Cœur E" : "Cœur P",
                                          cpu.isEfficiencyCore(i) ? i + 1 : i - cpu.efficiencyCores + 1,
                                          usage * 100))
                     }
                 }
+                .padding(.vertical, 2)
                 LegendRow(color: theme.efficiency, label: "Cœurs efficacité (\(cpu.efficiencyCores))",
                           value: Fmt.percent(cpu.efficiencyUsage))
                 LegendRow(color: theme.performance, label: "Cœurs performance (\(cpu.performanceCores))",
@@ -38,14 +39,11 @@ struct CPUPanel: View {
             }
 
             Card("GPU", trailing: sampler.gpu.map(Fmt.percent)) {
-                HStack {
+                EvenRow {
                     RingGauge(fraction: sampler.gpu ?? 0, color: theme.gpu,
-                              value: Fmt.percentNumber(sampler.gpu ?? 0), unit: "%", caption: "GPU", size: 62)
-                    Spacer()
-                    tempRing(s.gpuAverage, caption: "Temp GPU")
-                    Spacer()
-                    tempRing(s.cpuAverage, caption: "Temp CPU")
-                    Spacer()
+                              value: Fmt.percentNumber(sampler.gpu ?? 0), unit: "%", caption: "Util.", size: 60)
+                    tempRing(s.gpuAverage, caption: "GPU")
+                    tempRing(s.cpuAverage, caption: "CPU")
                     tempRing(s.cpuMax, caption: "CPU max")
                 }
             }
@@ -64,6 +62,6 @@ struct CPUPanel: View {
     private func tempRing(_ c: Double?, caption: String) -> some View {
         RingGauge(fraction: c.map(Theme.temperatureFraction) ?? 0,
                   color: c.map(theme.temperature) ?? theme.track,
-                  value: Fmt.temp(c), caption: caption, size: 62)
+                  value: Fmt.temp(c), caption: caption, size: 60)
     }
 }

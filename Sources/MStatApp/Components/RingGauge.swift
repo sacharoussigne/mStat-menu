@@ -63,9 +63,10 @@ struct RingGauge: View {
                             .foregroundStyle(.secondary)
                     }
                 }
-                .minimumScaleFactor(0.6)
+                .minimumScaleFactor(0.5)
                 .lineLimit(1)
-                .padding(stroke + 2)
+                // Keep text clear of the ring: 4-digit values must not touch the stroke.
+                .padding(stroke + size * 0.1)
             }
         }
         .frame(width: size, height: size)
