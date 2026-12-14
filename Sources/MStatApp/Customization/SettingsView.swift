@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 enum SettingsPage: Hashable {
     case general
     case themes
+    case fans
     case module(MetricKind)
 }
 
@@ -35,6 +36,7 @@ struct SettingsView: View {
                     switch router.page ?? .general {
                     case .general: GeneralPage(accent: accent)
                     case .themes: ThemesPage(accent: accent)
+                    case .fans: FansPage(accent: accent)
                     case let .module(kind): ModulePage(kind: kind, accent: accent).id(kind)
                     }
                 }
@@ -63,6 +65,7 @@ private struct Sidebar: View {
             Color.clear.frame(height: 30)   // traffic lights
             tile(.general, symbol: "gearshape.fill", title: "Général")
             tile(.themes, symbol: "paintpalette.fill", title: "Thèmes")
+            tile(.fans, symbol: "fan.fill", title: "Ventilateurs")
             Capsule().fill(Color.white.opacity(0.12)).frame(width: 32, height: 2).padding(.vertical, 4)
             let modules = store.layout.modules
             ForEach(Array(modules.enumerated()), id: \.element.kind) { index, m in
@@ -121,7 +124,7 @@ private struct SidebarTile: View {
 
 // MARK: - Page header
 
-private struct PageHeader<Trailing: View>: View {
+struct PageHeader<Trailing: View>: View {
     var title: String
     var subtitle: String?
     @ViewBuilder var trailing: Trailing
@@ -751,7 +754,7 @@ private struct UpdatesCard: View {
 }
 
 /// Label + optional detail on the left, control on the right.
-private func settingRow<C: View>(_ label: String, detail: String?, @ViewBuilder control: () -> C) -> some View {
+func settingRow<C: View>(_ label: String, detail: String?, @ViewBuilder control: () -> C) -> some View {
     HStack(spacing: 12) {
         VStack(alignment: .leading, spacing: 2) {
             Text(label).font(.system(size: 13, weight: .medium))

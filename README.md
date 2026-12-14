@@ -27,6 +27,9 @@ Screenshots: add images to docs/images/ and uncomment.
 - **Fully customizable**: build each menu bar item from elements (label, icon, value, bar,
   vertical bar, history graph, per-core graph, ring, rates), reorder them by drag and drop,
   show / hide / reorder panel sections, reorder modules.
+- **Fan control**: rules that speed fans up from the sensor of your choice, with several tiers each
+  (steps or smooth curve, 3 °C hysteresis). The fan follows the most demanding rule and never runs
+  slower than macOS would; above 95 °C on the CPU it goes to maximum.
 - **Themes**: eight color themes, colored or monochrome menu bar, per-module and per-element colors,
   light / dark / automatic panels.
 - **Light on resources**: about 1 % CPU at idle. Data that nothing displays is not collected at all
@@ -92,6 +95,10 @@ checksum does not match. Automatic checks can be turned off in **Réglages › G
 - No analytics, no telemetry, no account.
 - The only automatic network request is the update check to GitHub (can be disabled).
 - The public IP address is fetched from `api.ipify.org` only when you click *Afficher l'IP publique*.
+- Fan control uses a small system service (`/Library/PrivilegedHelperTools/io.github.sacharoussigne.mstat.helper`),
+  installed only when you click *Installer* in **Réglages › Ventilateurs**. It accepts commands only from mStat
+  signed with the same certificate, and gives the fans back to macOS when mStat quits or stops answering for 10 s.
+  Remove it from the same page or with `scripts/uninstall-helper.sh`.
 - macOS hides the Wi-Fi network name unless the app has location permission; mStat asks for it
   only when you click *Afficher le nom*, and uses it for nothing else.
 
@@ -104,7 +111,8 @@ checksum does not match. Automatic checks can be turned off in **Réglages › G
 | Disk | volume resource values, `IOBlockStorageDriver` statistics |
 | GPU | `IOAccelerator` performance statistics |
 | Network | `ifmibdata` 64-bit counters, CoreWLAN, SystemConfiguration |
-| Temperatures, fans | Apple SMC through IOKit (read only, no root) |
+| Temperatures, fans | Apple SMC through IOKit (reads without root) |
+| Fan control | SMC writes (`Ftst`, `F0Md`, `F0Tg`) by the root helper over XPC |
 | Processes | `proc_pid_rusage` |
 
 ## Development
@@ -123,6 +131,7 @@ swift run mstat-dump bench   # cost of each collector
 | `MStatApp` | AppKit status items, SwiftUI panels and settings, updater |
 | `CPrivate` | declarations for the private IOKit HID temperature API |
 | `mstat-dump` | debug command line tool |
+| `mstat-fan-helper` | root LaunchDaemon that writes fan speeds to the SMC |
 
 ### Releasing (maintainers)
 
@@ -137,7 +146,6 @@ DRY_RUN=1 scripts/release.sh  # build and sign without publishing
 
 ## Roadmap
 
-- Fan control rules: *if sensor X goes above N °C, run the fan at R rpm* (needs a privileged helper).
 - English localization.
 - More panels (battery, power).
 

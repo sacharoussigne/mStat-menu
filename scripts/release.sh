@@ -42,7 +42,7 @@ restore() { echo "$current" > VERSION; }
 
 scripts/test.sh >/dev/null || { restore; echo "tests failed" >&2; exit 1; }
 scripts/bundle.sh
-if grep -a -q "$HOME" build/mStat.app/Contents/MacOS/mStat; then
+if grep -a -q -r "$HOME" build/mStat.app/Contents/MacOS build/mStat.app/Contents/Library; then
   restore
   echo "the binary contains $HOME" >&2
   exit 1

@@ -118,3 +118,12 @@ import Testing
         #expect(NetworkMath.signalQuality(rssi: -85) == "Faible")
     }
 }
+
+@Suite struct SMCEncoderTests {
+    @Test func floatRoundTrip() {
+        let bytes = SMCEncoder.float(4500)
+        #expect(bytes.count == 4)
+        #expect(SMCDecoder.decode(type: "flt ", bytes: bytes) == 4500)
+        #expect(SMCEncoder.uint8(1) == [1])
+    }
+}

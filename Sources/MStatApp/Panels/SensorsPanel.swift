@@ -4,6 +4,7 @@ import SwiftUI
 
 struct SensorsPanel: View {
     @EnvironmentObject var sampler: Sampler
+    @EnvironmentObject var fanControl: FanController
     @Environment(\.theme) private var theme
     @State private var showAll = false
 
@@ -45,7 +46,7 @@ struct SensorsPanel: View {
         let fan = s.fans.first
         if let fan {
             Card("Ventilateur\(s.fans.count > 1 ? "s" : "")",
-                 trailing: fan.manualMode ? "Manuel" : "Automatique") {
+                 trailing: fanModeText(fan)) {
                 StackedBars(series: [(sampler.fanHistory.values, theme.fan)],
                             maxValue: fan.maxRPM > 0 ? fan.maxRPM : nil, height: 40)
                 ForEach(s.fans) { f in
@@ -118,5 +119,13 @@ struct SensorsPanel: View {
         RingGauge(fraction: c.map(Theme.temperatureFraction) ?? 0,
                   color: c.map(theme.temperature) ?? theme.track,
                   value: Fmt.temp(c), caption: caption, size: 80)
+    }
+
+    /// "mStat · rule" when a fan rule holds the fan, else macOS automatic / manual.
+    private func fanModeText(_ fan: FanInfo) -> String {
+        if let status = fanControl.fans.first(where: { $0.id == fan.id }), status.manual {
+            return "mStat · \(status.ruleName ?? "règle")"
+        }
+        return fan.manualMode ? "Manuel" : "Automatique"
     }
 }

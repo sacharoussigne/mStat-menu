@@ -74,6 +74,16 @@ public struct SMCValue {
     public var doubleValue: Double? { SMCDecoder.decode(type: type, bytes: bytes) }
 }
 
+public enum SMCEncoder {
+    /// Apple Silicon SMC floats are little-endian.
+    public static func float(_ value: Double) -> [UInt8] {
+        let raw = Float(value).bitPattern
+        return [UInt8(raw & 0xFF), UInt8((raw >> 8) & 0xFF), UInt8((raw >> 16) & 0xFF), UInt8((raw >> 24) & 0xFF)]
+    }
+
+    public static func uint8(_ value: UInt8) -> [UInt8] { [value] }
+}
+
 public enum SMCDecoder {
     public static func decode(type: String, bytes: [UInt8]) -> Double? {
         func be16() -> UInt16? { bytes.count >= 2 ? UInt16(bytes[0]) << 8 | UInt16(bytes[1]) : nil }
@@ -102,7 +112,7 @@ public enum SMCDecoder {
     }
 }
 
-/// Minimal read-only client for the AppleSMC IOKit service.
+/// Minimal client for the AppleSMC IOKit service. Reads work for any user; writes need root.
 public final class SMC {
     private var connection: io_connect_t = 0
     private let lock = NSLock()
@@ -162,6 +172,30 @@ public final class SMC {
 
     public func readDouble(_ key: String) -> Double? {
         read(key)?.doubleValue
+    }
+
+    /// Writes raw bytes to a key. Needs root (kIOReturnNotPrivileged otherwise).
+    @discardableResult
+    public func write(_ key: String, bytes: [UInt8]) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        let k = fourCC(key)
+        let info: SMCKeyInfo
+        if let cached = infoCache[k] {
+            info = cached
+        } else {
+            guard let fetched = keyInfo(k) else { return false }
+            infoCache[k] = fetched
+            info = fetched
+        }
+        guard bytes.count == Int(info.dataSize), bytes.count <= 32 else { return false }
+        var input = SMCParamStruct()
+        input.key = k
+        input.keyInfo.dataSize = info.dataSize
+        input.data8 = SMCSelector.writeKey.rawValue
+        withUnsafeMutableBytes(of: &input.bytes) { raw in
+            for (i, b) in bytes.enumerated() { raw[i] = b }
+        }
+        return call(&input) != nil
     }
 
     /// Number of keys exposed by the SMC.

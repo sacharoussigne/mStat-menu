@@ -10,6 +10,11 @@ public enum SensorGroup: String, CaseIterable, Sendable {
     case wireless = "Wi-Fi"
     case other = "Autres"
 
+    /// Stable identifier stored in fan rules ("cpuPerformance", "gpu", …).
+    public var id: String { String(describing: self) }
+
+    public static func from(id: String) -> SensorGroup? { allCases.first { $0.id == id } }
+
     /// Grouping of SMC temperature keys, based on M-series key prefixes.
     public static func forSMCKey(_ key: String) -> SensorGroup {
         if key.hasPrefix("Tp") { return .cpuPerformance }
@@ -85,12 +90,14 @@ public final class SensorsMonitor {
     /// - Parameter detailed: a panel is open. Then every sensor is read on each call.
     ///   Otherwise only the summary groups (not `.other`) are read, at most every `idleInterval` seconds:
     ///   temperatures move slowly and SMC reads are the most expensive part of a tick.
-    public func sample(detailed: Bool = true, idleInterval: TimeInterval = 6) -> SensorsSnapshot {
+    ///   `extraKeys` are read even in summary mode (fan rules on a specific sensor).
+    public func sample(detailed: Bool = true, idleInterval: TimeInterval = 6, extraKeys: Set<String> = []) -> SensorsSnapshot {
         guard let smc else { return SensorsSnapshot() }
         var snap = SensorsSnapshot()
         let now = Date()
         if detailed || now.timeIntervalSince(lastTemperatureRead) >= idleInterval || lastTemperatures.isEmpty {
-            let keys = detailed ? tempKeys : tempKeys.filter { SensorGroup.forSMCKey($0) != .other }
+            let keys = detailed ? tempKeys
+                : tempKeys.filter { SensorGroup.forSMCKey($0) != .other || extraKeys.contains($0) }
             lastTemperatures = keys.compactMap { key in
                 guard let c = smc.readDouble(key), Self.plausible(c) else { return nil }
                 return TemperatureSensor(key: key, group: .forSMCKey(key), celsius: c)

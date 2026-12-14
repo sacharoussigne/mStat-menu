@@ -59,7 +59,9 @@ final class SamplingEngine: @unchecked Sendable {
     func sample(needs: SamplingNeeds, completion: @escaping @Sendable (Sample) -> Void) {
         queue.async { [self] in
             var s = Sample(cpu: cpu.sample(), memory: memory.sample(), disk: disk.sample(includeIO: needs.diskIO),
-                           sensors: needs.sensors ? sensors.sample(detailed: needs.sensorsDetailed) : nil,
+                           sensors: needs.sensors ? sensors.sample(detailed: needs.sensorsDetailed,
+                                                                   idleInterval: needs.sensorsFresh ? 0 : 6,
+                                                                   extraKeys: needs.extraSensorKeys) : nil,
                            gpu: needs.gpu ? gpu.sample() : nil,
                            network: needs.network ? network.sample() : nil)
             if needs.processes {
@@ -121,7 +123,17 @@ final class Sampler: ObservableObject {
     var openPanel: MetricKind?
     /// Module whose panel is previewed in the settings window (collected like an open panel).
     var previewPanel: MetricKind?
-    var needs: SamplingNeeds { SamplingNeeds.compute(layout: layout, openPanel: openPanel ?? previewPanel) }
+    /// Set by the fan controller while rules are active: fresh temperatures every tick.
+    var fanControlKeys: Set<String>?
+    var needs: SamplingNeeds {
+        var n = SamplingNeeds.compute(layout: layout, openPanel: openPanel ?? previewPanel)
+        if let keys = fanControlKeys {
+            n.sensors = true
+            n.sensorsFresh = true
+            n.extraSensorKeys = keys
+        }
+        return n
+    }
 
     private let engine = SamplingEngine()
     private var timer: Timer?

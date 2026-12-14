@@ -9,6 +9,10 @@ public struct SamplingNeeds: Equatable, Sendable {
     public var network = false
     public var diskIO = false
     public var processes = false
+    /// Read temperatures on every tick (fan control) instead of every few seconds.
+    public var sensorsFresh = false
+    /// SMC keys to read even in summary mode.
+    public var extraSensorKeys: Set<String> = []
 
     public init() {}
 

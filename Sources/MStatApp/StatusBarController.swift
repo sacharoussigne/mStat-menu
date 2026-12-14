@@ -19,8 +19,11 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
 
     private let updater: Updater
 
-    init(sampler: Sampler, store: LayoutStore, updater: Updater) {
+    private let fans: FanController
+
+    init(sampler: Sampler, store: LayoutStore, updater: Updater, fans: FanController) {
         self.updater = updater
+        self.fans = fans
         self.sampler = sampler
         self.store = store
         super.init()
@@ -188,7 +191,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         popover.animates = false
         popover.delegate = self
         let host = NSHostingController(rootView: root.environmentObject(sampler).environmentObject(store)
-            .environmentObject(updater))
+            .environmentObject(updater).environmentObject(fans))
         host.sizingOptions = .preferredContentSize
         popover.contentViewController = host
         return popover

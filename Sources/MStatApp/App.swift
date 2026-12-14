@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let router = SettingsRouter()
     private let updater = Updater()
     private var whatsNew: WhatsNewController!
+    private var fanController: FanController!
     private var statusBar: StatusBarController!
     private var settingsWindow: NSWindow?
 
@@ -17,7 +18,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         Settings.register()
         store = LayoutStore()
         sampler = Sampler()
-        statusBar = StatusBarController(sampler: sampler, store: store, updater: updater)
+        fanController = FanController(sampler: sampler)
+        statusBar = StatusBarController(sampler: sampler, store: store, updater: updater, fans: fanController)
         updater.start()
         whatsNew = WhatsNewController { [weak self] in
             Theme.preset(self?.store.layout.themeID ?? .system).accent
@@ -43,13 +45,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         store?.flush()
+        fanController?.shutdown()
     }
 
     private func showSettings(_ kind: MetricKind?) {
         router.page = kind.map(SettingsPage.module) ?? .general
         if settingsWindow == nil {
             let root = SettingsView().environmentObject(store).environmentObject(sampler)
-                .environmentObject(router).environmentObject(updater)
+                .environmentObject(router).environmentObject(updater).environmentObject(fanController)
             let window = NSWindow(contentViewController: NSHostingController(rootView: root))
             window.title = "Réglages mStat"
             window.styleMask = [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView]
