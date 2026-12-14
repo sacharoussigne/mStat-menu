@@ -6,15 +6,17 @@ enum Fmt {
     static func percent(_ f: Double) -> String { String(format: "%.0f %%", f * 100) }
 
     static func bytes(_ b: UInt64) -> String {
-        ByteCountFormatter.string(fromByteCount: Int64(b), countStyle: .memory)
+        ByteCountFormatter.string(fromByteCount: Int64(clamping: b), countStyle: .memory)
     }
 
     static func diskBytes(_ b: UInt64) -> String {
-        ByteCountFormatter.string(fromByteCount: Int64(b), countStyle: .file)
+        ByteCountFormatter.string(fromByteCount: Int64(clamping: b), countStyle: .file)
     }
 
     static func rate(_ bps: Double) -> String {
-        ByteCountFormatter.string(fromByteCount: Int64(bps), countStyle: .file) + "/s"
+        // Int64(Double) traps on NaN or overflow: clamp to a sane range first.
+        let safe = bps.isFinite ? min(max(0, bps), 1e15) : 0
+        return ByteCountFormatter.string(fromByteCount: Int64(safe), countStyle: .file) + "/s"
     }
 
     static func temp(_ c: Double?) -> String { c.map { String(format: "%.0f °C", $0) } ?? "–" }

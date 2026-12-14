@@ -26,6 +26,7 @@ public final class ProcessMonitor {
         guard count > 0 else { return [] }
         var pids = [Int32](repeating: 0, count: Int(count) * 2)
         let n = proc_listallpids(&pids, Int32(pids.count * MemoryLayout<Int32>.size))
+        guard n > 0 else { return [] }
         let now = mach_absolute_time()
         let elapsedNs = Double(toNanos(now &- lastSample))
         var result: [ProcessUsage] = []

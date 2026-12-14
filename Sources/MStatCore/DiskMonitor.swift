@@ -41,9 +41,10 @@ public final class DiskMonitor {
         let counters = Self.readIOCounters()
         if let last = lastCounters, let t = lastTime {
             let dt = now.timeIntervalSince(t)
+            // Counters drop when a volume is ejected: report 0 instead of a wrapped delta.
             if dt > 0 {
-                snap.readBytesPerSec = Double(counters.read &- last.read) / dt
-                snap.writeBytesPerSec = Double(counters.write &- last.write) / dt
+                snap.readBytesPerSec = counters.read >= last.read ? Double(counters.read - last.read) / dt : 0
+                snap.writeBytesPerSec = counters.write >= last.write ? Double(counters.write - last.write) / dt : 0
             }
         }
         lastCounters = counters
