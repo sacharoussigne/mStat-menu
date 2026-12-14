@@ -63,6 +63,8 @@ struct PanelContainer<Content: View>: View {
 
 struct PanelFooter: View {
     var kind: MetricKind?
+    @EnvironmentObject private var updater: Updater
+    @Environment(\.theme) private var theme
 
     var body: some View {
         HStack(spacing: 12) {
@@ -70,6 +72,17 @@ struct PanelFooter: View {
                 NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Utilities/Activity Monitor.app"))
             }
             Spacer()
+            if let update = updater.available {
+                Button { openSettings() } label: {
+                    Label("Mise à jour \(update.version)", systemImage: "arrow.down.circle.fill")
+                        .font(.system(size: 11, weight: .semibold))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .foregroundStyle(.white)
+                        .background(Capsule().fill(theme.accent))
+                }
+                .help("Voir la mise à jour dans les réglages")
+            }
             Button {
                 openSettings(kind)
             } label: { Image(systemName: "gearshape") }

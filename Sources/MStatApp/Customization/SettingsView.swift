@@ -626,6 +626,7 @@ private struct GeneralPage: View {
                         PillPicker(selection: $refresh, options: [(1.0, "1 s"), (2.0, "2 s"), (5.0, "5 s")], accent: accent)
                     }
                 }
+                UpdatesCard(accent: accent)
                 SettingsCard(title: "Démarrage", accent: accent) {
                     settingRow("Lancer à l'ouverture de session", detail: loginError) {
                         Toggle("", isOn: $launchAtLogin)
@@ -656,6 +657,91 @@ private struct GeneralPage: View {
             loginError = "Impossible : \(error.localizedDescription) (lancer depuis mStat.app)"
             launchAtLogin = SMAppService.mainApp.status == .enabled
         }
+    }
+}
+
+/// Current version, automatic checks, and the available update with its notes and install button.
+private struct UpdatesCard: View {
+    var accent: Color
+    @EnvironmentObject private var updater: Updater
+
+    var body: some View {
+        SettingsCard(title: "Mises à jour", accent: accent) {
+            settingRow("Version \(updater.currentVersion)", detail: statusText) {
+                switch updater.state {
+                case .checking:
+                    ProgressView().controlSize(.small)
+                case .downloading, .installing:
+                    EmptyView()
+                default:
+                    Button("Rechercher") { Task { await updater.check(userInitiated: true) } }
+                        .buttonStyle(SoftButtonStyle())
+                }
+            }
+            settingRow("Vérifier automatiquement", detail: "Au lancement puis toutes les 6 heures, sur GitHub.") {
+                Toggle("", isOn: Binding(get: { updater.autoCheck }, set: { updater.autoCheck = $0 }))
+                    .toggleStyle(PillToggleStyle(accent: accent)).fixedSize()
+            }
+            if let update = updater.available {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Image(systemName: "arrow.down.circle.fill").foregroundStyle(accent)
+                        Text("mStat \(update.version) est disponible").font(.system(size: 14, weight: .semibold))
+                        Spacer()
+                    }
+                    if !update.notes.isEmpty {
+                        ScrollView {
+                            Text(notes(update.notes))
+                                .font(.system(size: 12))
+                                .foregroundStyle(.white.opacity(0.8))
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .textSelection(.enabled)
+                        }
+                        .frame(maxHeight: 140)
+                    }
+                    switch updater.state {
+                    case let .downloading(progress):
+                        ProgressView(value: progress) { Text("Téléchargement…").font(.system(size: 11.5)) }
+                            .tint(accent)
+                    case .installing:
+                        HStack { ProgressView().controlSize(.small); Text("Installation et redémarrage…").font(.system(size: 12)) }
+                    default:
+                        HStack {
+                            Button("Installer et relancer") { Task { await updater.install() } }
+                                .buttonStyle(SoftButtonStyle(tint: accent, prominent: true))
+                            Button("Notes sur GitHub") { NSWorkspace.shared.open(Updater.releasesPage) }
+                                .buttonStyle(SoftButtonStyle())
+                        }
+                    }
+                }
+                .padding(12)
+                .background(RoundedRectangle(cornerRadius: 10).fill(accent.opacity(0.12)))
+                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(accent.opacity(0.35)))
+            }
+            if case let .failed(message) = updater.state {
+                HStack(alignment: .top) {
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                    Text(message).font(.system(size: 12)).foregroundStyle(.white.opacity(0.85))
+                    Spacer()
+                    Button("Page des versions") { NSWorkspace.shared.open(Updater.releasesPage) }
+                        .buttonStyle(SoftButtonStyle())
+                }
+            }
+        }
+    }
+
+    private var statusText: String? {
+        switch updater.state {
+        case .checking: "Recherche…"
+        case let .upToDate(date): "À jour · vérifié \(date.formatted(.relative(presentation: .named)))"
+        case .available: "Une nouvelle version est disponible"
+        default: nil
+        }
+    }
+
+    private func notes(_ markdown: String) -> AttributedString {
+        (try? AttributedString(markdown: markdown, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
+            ?? AttributedString(markdown)
     }
 }
 

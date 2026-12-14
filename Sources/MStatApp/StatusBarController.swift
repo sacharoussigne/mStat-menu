@@ -17,7 +17,10 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
     private var drawnKeys: [MetricKind: String] = [:]
     private var appearanceObservation: NSKeyValueObservation?
 
-    init(sampler: Sampler, store: LayoutStore) {
+    private let updater: Updater
+
+    init(sampler: Sampler, store: LayoutStore, updater: Updater) {
+        self.updater = updater
         self.sampler = sampler
         self.store = store
         super.init()
@@ -138,6 +141,18 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         settings.target = self
         menu.addItem(settings)
         menu.addItem(.separator())
+        let update: NSMenuItem
+        if let available = updater.available {
+            update = NSMenuItem(title: "Mise à jour \(available.version) disponible…",
+                                action: #selector(showUpdate), keyEquivalent: "")
+            update.image = NSImage(systemSymbolName: "arrow.down.circle.fill", accessibilityDescription: nil)
+        } else {
+            update = NSMenuItem(title: "Rechercher des mises à jour…", action: #selector(checkForUpdates),
+                                keyEquivalent: "")
+        }
+        update.target = self
+        menu.addItem(update)
+        menu.addItem(.separator())
         let quit = NSMenuItem(title: "Quitter mStat", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         menu.addItem(quit)
         menu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.maxY + 4), in: button)
@@ -151,6 +166,16 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         openSettings()
     }
 
+    /// Update details and the install button live in Settings › Général.
+    @objc private func showUpdate() {
+        openSettings()
+    }
+
+    @objc private func checkForUpdates() {
+        openSettings()
+        Task { await updater.check(userInitiated: true) }
+    }
+
     private func makePopover(_ kind: MetricKind) -> NSPopover {
         let root = ThemedPanel(kind: kind)
         let popover = NSPopover()
@@ -162,7 +187,8 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         popover.behavior = .transient
         popover.animates = false
         popover.delegate = self
-        let host = NSHostingController(rootView: root.environmentObject(sampler).environmentObject(store))
+        let host = NSHostingController(rootView: root.environmentObject(sampler).environmentObject(store)
+            .environmentObject(updater))
         host.sizingOptions = .preferredContentSize
         popover.contentViewController = host
         return popover

@@ -7,14 +7,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var sampler: Sampler!
     private var store: LayoutStore!
     private let router = SettingsRouter()
+    private let updater = Updater()
     private var statusBar: StatusBarController!
     private var settingsWindow: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        Settings.migrateLegacyDomain()
         Settings.register()
         store = LayoutStore()
         sampler = Sampler()
-        statusBar = StatusBarController(sampler: sampler, store: store)
+        statusBar = StatusBarController(sampler: sampler, store: store, updater: updater)
+        updater.start()
         NotificationCenter.default.addObserver(forName: .openSettings, object: nil, queue: .main) { [weak self] note in
             let kind = note.object as? MetricKind
             MainActor.assumeIsolated { self?.showSettings(kind) }
@@ -37,7 +40,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private func showSettings(_ kind: MetricKind?) {
         router.page = kind.map(SettingsPage.module) ?? .general
         if settingsWindow == nil {
-            let root = SettingsView().environmentObject(store).environmentObject(sampler).environmentObject(router)
+            let root = SettingsView().environmentObject(store).environmentObject(sampler)
+                .environmentObject(router).environmentObject(updater)
             let window = NSWindow(contentViewController: NSHostingController(rootView: root))
             window.title = "Réglages mStat"
             window.styleMask = [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView]

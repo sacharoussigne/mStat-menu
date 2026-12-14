@@ -1,53 +1,151 @@
 # mStat
 
-A small menu bar monitor for Apple Silicon Macs, in the spirit of iStat Menus.
-It shows five items in the menu bar (CPU, RAM, SSD, network, temperature + fan) and opens a detail panel on click.
+**A lightweight, customizable system monitor for the macOS menu bar.**
+CPU, GPU, memory, disk, network, temperatures and fan speed at a glance, with detailed panels one click away.
+Inspired by iStat Menus, free and open source.
 
-## Build and run
+> The interface is in French for now; English localization is on the roadmap.
+
+[![Latest release](https://img.shields.io/github/v/release/sacharoussigne/mStat-menu)](https://github.com/sacharoussigne/mStat-menu/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+![macOS 14+](https://img.shields.io/badge/macOS-14%2B-black)
+![Apple Silicon](https://img.shields.io/badge/Apple%20Silicon-M1%2B-black)
+
+<!--
+Screenshots: add images to docs/images/ and uncomment.
+![Menu bar](docs/images/menubar.png)
+![Panels](docs/images/panels.png)
+![Settings](docs/images/settings.png)
+-->
+
+## Features
+
+- **Menu bar items** for CPU & GPU, memory, disk, network and sensors (temperatures + fan).
+- **Detailed panels**: usage history, per-core rings (efficiency / performance cores), GPU load,
+  memory pressure and breakdown, disk volumes and read/write activity, network rates, Wi-Fi signal,
+  IP addresses, every SMC temperature sensor, fan speed, and top processes.
+- **Fully customizable**: build each menu bar item from elements (label, icon, value, bar,
+  vertical bar, history graph, per-core graph, ring, rates), reorder them by drag and drop,
+  show / hide / reorder panel sections, reorder modules.
+- **Themes**: eight color themes, colored or monochrome menu bar, per-module and per-element colors,
+  light / dark / automatic panels.
+- **Light on resources**: about 1 % CPU at idle. Data that nothing displays is not collected at all
+  (no SMC reads if no temperature is shown, no GPU or network sampling if hidden, and so on).
+- **Automatic updates** from GitHub releases, signed and verified before install.
+
+## Install
+
+Requirements: a Mac with **Apple Silicon (M1 or later)** and **macOS 14 Sonoma or later**.
+
+### Option 1: one-line install (recommended)
 
 ```sh
-./scripts/bundle.sh          # builds build/mStat.app (release, ad-hoc signed)
-open build/mStat.app
-./scripts/test.sh            # unit tests (works with Command Line Tools only)
-swift run mstat-dump         # prints every metric once, for debugging
+curl -fsSL https://raw.githubusercontent.com/sacharoussigne/mStat-menu/main/scripts/install.sh | sh
 ```
 
-Settings (gear icon in any panel) has one page per module:
-- turn the module on or off;
-- build its menu bar item from elements (label, icon, value, bar, vertical bar, history, cores, ring, rates):
-  "+" adds one, click an element to edit or remove it, drag to reorder;
-- show, hide and reorder the cards of its detail panel.
+The script downloads the latest release, checks its checksum, installs `mStat.app` into
+`/Applications` and opens it. Read it first if you like: [`scripts/install.sh`](scripts/install.sh).
 
-Module order in the sidebar is the menu bar order. The layout is saved as JSON in the `layout.v1` default.
-Only data that a visible element or card uses is collected (see `SamplingNeeds`): hiding the sensors module
-and every temperature element stops SMC reads entirely.
+### Option 2: download the app
 
-## Layout
+1. Download `mStat-x.y.z.zip` from the [latest release](https://github.com/sacharoussigne/mStat-menu/releases/latest).
+2. Unzip it and move `mStat.app` to your **Applications** folder.
+3. Open it. mStat is not notarized by Apple, so the first launch is blocked:
+   open **System Settings › Privacy & Security**, scroll down and click **Open Anyway**.
+   Or, in Terminal:
+   ```sh
+   xattr -dr com.apple.quarantine /Applications/mStat.app
+   ```
 
-- `Sources/MStatCore`: monitors without UI (CPU ticks, VM stats, disk I/O, SMC reader, processes).
-- `Sources/MStatLayout`: user layout model, element catalog and `SamplingNeeds` (pure Swift, tested).
-- `Sources/MStatApp`: AppKit status items + SwiftUI panels and settings.
-- `Sources/CPrivate`: declarations for the private IOKit HID temperature API.
-- `Sources/mstat-dump`: debug CLI.
+### Option 3: build from source
 
-## Notes on sensors (MacBook Pro M4, Mac16,1)
+Needs the Xcode Command Line Tools (`xcode-select --install`) with Swift 6.
 
-- SMC is read through the `AppleSMC` IOKit service; no root needed for reading.
-- Temperature keys are discovered at start (type `flt `, plausible value), grouped by prefix:
-  `Tp` performance cores, `Te` efficiency cores, `Tg` GPU, `TH` SSD, `TB` battery, `TW` Wi-Fi.
-- Fan keys: `FNum` count, `F0Ac` actual RPM, `F0Mn`/`F0Mx` limits, `F0Tg` target, `F0Md` mode (1 = manual).
+```sh
+git clone https://github.com/sacharoussigne/mStat-menu.git
+cd mStat-menu
+./scripts/bundle.sh
+open build/mStat.app
+```
 
-## Notes on network
+To start mStat at login: **Réglages › Général › Lancer à l'ouverture de session**.
 
-- Byte counters come from `net.link.generic.ifdata` (`ifmibdata`): `NET_RT_IFLIST2` and `getifaddrs`
-  return values truncated to 32 bits on recent macOS. Only `en*` interfaces are counted, so VPN tunnels
-  do not double the traffic.
-- The public IP is fetched from api.ipify.org only when the user clicks the button.
-- macOS hides the Wi-Fi name without location permission; the panel asks for it on demand.
-  The app is ad-hoc signed, so macOS may ask again after each rebuild.
+## Usage
 
-## Next step: fan control
+- **Click** a menu bar item to open its detail panel.
+- **Right-click** an item for *Personnaliser…* (customize), *Réglages…* (settings), updates and *Quitter*.
+- **⌘,** in an open panel opens the settings on that module.
+- In **Réglages** (settings), each module has a page: turn it on or off, edit its menu bar item
+  (click an element to change it, drag to move it, **+** to add one), choose which panel sections
+  are shown and their order, and override theme colors. The **Thèmes** page switches color themes.
 
-Writing `F0Md`/`F0Tg` needs root. Plan: a LaunchDaemon helper installed with sudo,
-an IPC channel from the app, rules like "if sensor X > N °C then fan at R RPM",
-and a safety rule that always restores automatic mode on quit, crash or sensor failure.
+## Updates
+
+mStat checks `latest.json` of the latest GitHub release 10 seconds after launch and then every 6 hours.
+When a new version exists, the right-click menu, the panels and **Réglages › Général** offer it;
+nothing is installed until you click **Installer et relancer**.
+Each release archive is signed with an Ed25519 key: the app refuses any archive whose signature or
+checksum does not match. Automatic checks can be turned off in **Réglages › Général**.
+
+## Privacy
+
+- No analytics, no telemetry, no account.
+- The only automatic network request is the update check to GitHub (can be disabled).
+- The public IP address is fetched from `api.ipify.org` only when you click *Afficher l'IP publique*.
+- macOS hides the Wi-Fi network name unless the app has location permission; mStat asks for it
+  only when you click *Afficher le nom*, and uses it for nothing else.
+
+## How it works
+
+| Data | Source |
+|---|---|
+| CPU usage | `host_processor_info` |
+| Memory | `host_statistics64`, `vm.swapusage`, `kern.memorystatus_level` |
+| Disk | volume resource values, `IOBlockStorageDriver` statistics |
+| GPU | `IOAccelerator` performance statistics |
+| Network | `ifmibdata` 64-bit counters, CoreWLAN, SystemConfiguration |
+| Temperatures, fans | Apple SMC through IOKit (read only, no root) |
+| Processes | `proc_pid_rusage` |
+
+## Development
+
+```sh
+./scripts/test.sh        # unit tests (also works with Command Line Tools only)
+swift run mstat-dump     # print every metric once
+swift run mstat-dump bench   # cost of each collector
+./scripts/bundle.sh      # build build/mStat.app
+```
+
+| Target | Role |
+|---|---|
+| `MStatCore` | collectors (CPU, memory, disk, GPU, network, SMC, processes) and update verification |
+| `MStatLayout` | user layout model, element catalog, themes model, `SamplingNeeds` (pure Swift, tested) |
+| `MStatApp` | AppKit status items, SwiftUI panels and settings, updater |
+| `CPrivate` | declarations for the private IOKit HID temperature API |
+| `mstat-dump` | debug command line tool |
+
+### Releasing (maintainers)
+
+One-time setup: `scripts/signing-cert.sh` (stable code signing identity) and the update key
+`swift scripts/release-keys.swift keygen ~/.mstat-release/updater.key` (its public key must match
+`UpdateVerifier.releasePublicKey`). Then:
+
+```sh
+scripts/release.sh            # patch release; also: minor, major, or x.y.z
+DRY_RUN=1 scripts/release.sh  # build and sign without publishing
+```
+
+## Roadmap
+
+- Fan control rules: *if sensor X goes above N °C, run the fan at R rpm* (needs a privileged helper).
+- English localization.
+- More panels (battery, power).
+
+## Contributing
+
+Issues and pull requests are welcome. Please run `./scripts/test.sh` before opening a pull request.
+
+## License
+
+[MIT](LICENSE) © sacharoussigne. You can use, modify and redistribute mStat freely,
+as long as the copyright notice is kept.
