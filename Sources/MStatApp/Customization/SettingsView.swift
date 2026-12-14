@@ -7,14 +7,20 @@ enum SettingsPage: Hashable {
     case module(MetricKind)
 }
 
+/// Selected settings page, shared so menus and panels can open the window on a given module.
+@MainActor
+final class SettingsRouter: ObservableObject {
+    @Published var page: SettingsPage? = .general
+}
+
 /// Settings window: general options, then one page per module to edit its menu bar item and panel.
 struct SettingsView: View {
     @EnvironmentObject private var store: LayoutStore
-    @State private var selection: SettingsPage? = .general
+    @EnvironmentObject private var router: SettingsRouter
 
     var body: some View {
         NavigationSplitView {
-            List(selection: $selection) {
+            List(selection: $router.page) {
                 Label("Général", systemImage: "gearshape").tag(SettingsPage.general)
                 Section("Modules · glisser pour l'ordre") {
                     ForEach(store.layout.modules) { m in
@@ -33,7 +39,7 @@ struct SettingsView: View {
             }
             .navigationSplitViewColumnWidth(min: 190, ideal: 210)
         } detail: {
-            switch selection {
+            switch router.page {
             case let .module(kind): ModulePage(kind: kind).id(kind)
             default: GeneralPage()
             }

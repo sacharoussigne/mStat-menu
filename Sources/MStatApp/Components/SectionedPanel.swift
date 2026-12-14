@@ -9,7 +9,7 @@ struct SectionedPanel<Section: View>: View {
 
     var body: some View {
         let ids = store.module(kind).visibleSections
-        PanelContainer {
+        PanelContainer(kind: kind) {
             if ids.isEmpty {
                 Card {
                     Text("Toutes les sections sont masquées. Réglages › \(kind.title) pour en afficher.")

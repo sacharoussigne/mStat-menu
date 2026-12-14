@@ -1,10 +1,12 @@
 import AppKit
+import MStatLayout
 import SwiftUI
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var sampler: Sampler!
     private var store: LayoutStore!
+    private let router = SettingsRouter()
     private var statusBar: StatusBarController!
     private var settingsWindow: NSWindow?
 
@@ -13,8 +15,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         store = LayoutStore()
         sampler = Sampler()
         statusBar = StatusBarController(sampler: sampler, store: store)
-        NotificationCenter.default.addObserver(forName: .openSettings, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.showSettings() }
+        NotificationCenter.default.addObserver(forName: .openSettings, object: nil, queue: .main) { [weak self] note in
+            let kind = note.object as? MetricKind
+            MainActor.assumeIsolated { self?.showSettings(kind) }
         }
     }
 
@@ -31,9 +34,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         store?.flush()
     }
 
-    private func showSettings() {
+    private func showSettings(_ kind: MetricKind?) {
+        router.page = kind.map(SettingsPage.module) ?? .general
         if settingsWindow == nil {
-            let root = SettingsView().environmentObject(store).environmentObject(sampler)
+            let root = SettingsView().environmentObject(store).environmentObject(sampler).environmentObject(router)
             let window = NSWindow(contentViewController: NSHostingController(rootView: root))
             window.title = "Réglages mStat"
             window.styleMask = [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView]

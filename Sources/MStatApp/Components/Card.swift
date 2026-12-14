@@ -1,3 +1,4 @@
+import MStatLayout
 import SwiftUI
 
 /// Rounded sub-panel with an optional accent caption, as in iStat Menus 7.
@@ -39,12 +40,13 @@ struct Card<Content: View>: View {
 }
 
 struct PanelContainer<Content: View>: View {
+    var kind: MetricKind? = nil
     @ViewBuilder let content: Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             content
-            PanelFooter()
+            PanelFooter(kind: kind)
         }
         .padding(10)
         .frame(width: 320)
@@ -53,6 +55,8 @@ struct PanelContainer<Content: View>: View {
 }
 
 struct PanelFooter: View {
+    var kind: MetricKind?
+
     var body: some View {
         HStack(spacing: 12) {
             Button("Moniteur d'activité") {
@@ -60,9 +64,10 @@ struct PanelFooter: View {
             }
             Spacer()
             Button {
-                NotificationCenter.default.post(name: .openSettings, object: nil)
+                openSettings(kind)
             } label: { Image(systemName: "gearshape") }
-                .help("Réglages")
+                .keyboardShortcut(",", modifiers: .command)
+                .help("Réglages (⌘,)")
             Button {
                 NSApp.terminate(nil)
             } label: { Image(systemName: "power") }
@@ -76,5 +81,11 @@ struct PanelFooter: View {
 }
 
 extension Notification.Name {
+    /// Object: the `MetricKind` whose page to show, or nil for the general page.
     static let openSettings = Notification.Name("mstat.openSettings")
+}
+
+@MainActor
+func openSettings(_ kind: MetricKind? = nil) {
+    NotificationCenter.default.post(name: .openSettings, object: kind)
 }

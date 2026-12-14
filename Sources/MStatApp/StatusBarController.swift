@@ -60,6 +60,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
             item.button?.action = #selector(togglePopover(_:))
             item.button?.identifier = NSUserInterfaceItemIdentifier(kind.rawValue)
             item.button?.imagePosition = .imageOnly
+            item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
             items[kind] = item
         }
         itemOrder = order
@@ -80,6 +81,11 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
 
     @objc private func togglePopover(_ sender: NSStatusBarButton) {
         guard let raw = sender.identifier?.rawValue, let kind = MetricKind(rawValue: raw) else { return }
+        if let event = NSApp.currentEvent,
+           event.type == .rightMouseUp || event.modifierFlags.contains(.control) {
+            showContextMenu(for: kind, from: sender)
+            return
+        }
         if let open = popovers[kind], open.isShown {
             open.performClose(sender)
             return
@@ -88,6 +94,31 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         popovers[kind] = popover
         popover.show(relativeTo: sender.bounds, of: sender, preferredEdge: .minY)
         popover.contentViewController?.view.window?.makeKey()
+    }
+
+    private func showContextMenu(for kind: MetricKind, from button: NSStatusBarButton) {
+        popovers[kind]?.performClose(nil)
+        let menu = NSMenu()
+        let module = NSMenuItem(title: "Personnaliser \(kind.title)…", action: #selector(openModuleSettings(_:)),
+                                keyEquivalent: "")
+        module.representedObject = kind.rawValue
+        module.target = self
+        menu.addItem(module)
+        let settings = NSMenuItem(title: "Réglages…", action: #selector(openGeneralSettings), keyEquivalent: ",")
+        settings.target = self
+        menu.addItem(settings)
+        menu.addItem(.separator())
+        let quit = NSMenuItem(title: "Quitter mStat", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        menu.addItem(quit)
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.maxY + 4), in: button)
+    }
+
+    @objc private func openModuleSettings(_ sender: NSMenuItem) {
+        openSettings((sender.representedObject as? String).flatMap(MetricKind.init(rawValue:)))
+    }
+
+    @objc private func openGeneralSettings() {
+        openSettings()
     }
 
     private func makePopover(_ kind: MetricKind) -> NSPopover {
