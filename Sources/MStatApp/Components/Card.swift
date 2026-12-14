@@ -54,7 +54,7 @@ struct PanelContainer<Content: View>: View {
         .frame(width: 320)
         .background(alignment: .top) {
             if let tint = theme.panelTint {
-                LinearGradient(colors: [tint.opacity(0.75), tint.opacity(0.15)], startPoint: .top, endPoint: .bottom)
+                LinearGradient(colors: [tint.opacity(0.45), tint.opacity(0.05)], startPoint: .top, endPoint: .bottom)
                     .ignoresSafeArea()
             }
         }

@@ -1,6 +1,26 @@
 import MStatLayout
 import SwiftUI
 
+/// Applies the module theme above a panel view: panels read `\.theme` in their own body,
+/// so it must be set by their parent, not inside them.
+struct ThemedPanel: View {
+    @EnvironmentObject private var store: LayoutStore
+    let kind: MetricKind
+
+    var body: some View {
+        Group {
+            switch kind {
+            case .cpu: CPUPanel()
+            case .memory: MemoryPanel()
+            case .disk: DiskPanel()
+            case .network: NetworkPanel()
+            case .sensors: SensorsPanel()
+            }
+        }
+        .environment(\.theme, store.theme(for: kind))
+    }
+}
+
 /// Panel whose cards follow the user layout: only visible sections, in the chosen order.
 struct SectionedPanel<Section: View>: View {
     @EnvironmentObject private var store: LayoutStore

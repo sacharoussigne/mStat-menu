@@ -28,7 +28,7 @@ struct SettingsView: View {
             Sidebar(accent: accent)
             ZStack {
                 SettingsStyle.background
-                RadialGradient(colors: [tint.opacity(0.55), .clear], center: .topLeading,
+                RadialGradient(colors: [tint.opacity(0.35), .clear], center: .topLeading,
                                startRadius: 20, endRadius: 650)
                 LinearGradient(colors: [.clear, .black.opacity(0.35)], startPoint: .top, endPoint: .bottom)
                 Group {
@@ -105,10 +105,7 @@ private struct SidebarTile: View {
     var body: some View {
         ZStack {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(selected ? AnyShapeStyle(LinearGradient(colors: [accent, accent.opacity(0.75)],
-                                                              startPoint: .top, endPoint: .bottom))
-                               : AnyShapeStyle(Color.white.opacity(hovering ? 0.08 : 0)))
-                .shadow(color: selected ? accent.opacity(0.45) : .clear, radius: 8, y: 3)
+                .fill(selected ? accent.opacity(0.85) : Color.white.opacity(hovering ? 0.08 : 0))
             Image(systemName: symbol)
                 .font(.system(size: 21, weight: .semibold))
                 .foregroundStyle(.white.opacity(selected ? 1 : (enabled == false ? 0.35 : 0.85)))
@@ -198,14 +195,7 @@ private struct ModulePage: View {
     }
 
     private var panelPreview: some View {
-        let panel: AnyView = switch kind {
-        case .cpu: AnyView(CPUPanel())
-        case .memory: AnyView(MemoryPanel())
-        case .disk: AnyView(DiskPanel())
-        case .network: AnyView(NetworkPanel())
-        case .sensors: AnyView(SensorsPanel())
-        }
-        return panel
+        return ThemedPanel(kind: kind)
             .environment(\.isPanelPreview, true)
             .environment(\.colorScheme, store.layout.appearance == .light ? .light : .dark)
             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))

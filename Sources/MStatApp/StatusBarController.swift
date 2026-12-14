@@ -152,13 +152,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
     }
 
     private func makePopover(_ kind: MetricKind) -> NSPopover {
-        let root: AnyView = switch kind {
-        case .cpu: AnyView(CPUPanel())
-        case .memory: AnyView(MemoryPanel())
-        case .disk: AnyView(DiskPanel())
-        case .network: AnyView(NetworkPanel())
-        case .sensors: AnyView(SensorsPanel())
-        }
+        let root = ThemedPanel(kind: kind)
         let popover = NSPopover()
         switch store.layout.appearance {
         case .auto: popover.appearance = nil

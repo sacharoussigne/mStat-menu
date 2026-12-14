@@ -121,9 +121,9 @@ struct Theme {
                      read: "#2F80ED", write: "#2EC4B6", app: "#2F80ED", wired: "#56CCF2", compressed: "#2EC4B6",
                      fan: "#00E5FF", tint: "#0B3D91")
         case .sunset:
-            return t("#FFB347", user: "#FF8C42", system: "#FF3C38", e: "#FFD166", p: "#FF8C42", gpu: "#FFB347",
-                     read: "#FF8C42", write: "#FF3C38", app: "#FF8C42", wired: "#FFD166", compressed: "#FF3C38",
-                     fan: "#FFD166", tint: "#5A1E0F")
+            return t("#F0A45D", user: "#E8853D", system: "#C9564C", e: "#E9C27A", p: "#E8853D", gpu: "#F0A45D",
+                     read: "#E8853D", write: "#C9564C", app: "#E8853D", wired: "#E9C27A", compressed: "#C9564C",
+                     fan: "#E9C27A", tint: "#3A1D10")
         case .violet:
             return t("#B388FF", user: "#7C4DFF", system: "#FF4FA3", e: "#FF4FA3", p: "#7C4DFF", gpu: "#B388FF",
                      read: "#7C4DFF", write: "#FF4FA3", app: "#7C4DFF", wired: "#B388FF", compressed: "#FF4FA3",
