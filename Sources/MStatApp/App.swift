@@ -8,6 +8,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var store: LayoutStore!
     private let router = SettingsRouter()
     private let updater = Updater()
+    private var whatsNew: WhatsNewController!
     private var statusBar: StatusBarController!
     private var settingsWindow: NSWindow?
 
@@ -18,6 +19,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         sampler = Sampler()
         statusBar = StatusBarController(sampler: sampler, store: store, updater: updater)
         updater.start()
+        whatsNew = WhatsNewController { [weak self] in
+            Theme.preset(self?.store.layout.themeID ?? .system).accent
+        }
+        whatsNew.showIfUpdated()
+        NotificationCenter.default.addObserver(forName: .showWhatsNew, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.whatsNew.showCurrent() }
+        }
         NotificationCenter.default.addObserver(forName: .openSettings, object: nil, queue: .main) { [weak self] note in
             let kind = note.object as? MetricKind
             MainActor.assumeIsolated { self?.showSettings(kind) }

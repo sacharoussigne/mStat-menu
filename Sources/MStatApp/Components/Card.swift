@@ -101,6 +101,9 @@ struct PanelFooter: View {
 }
 
 extension Notification.Name {
+    /// Opens the "What's new" window for the running version.
+    static let showWhatsNew = Notification.Name("mstat.showWhatsNew")
+
     /// Object: the `MetricKind` whose page to show, or nil for the general page.
     static let openSettings = Notification.Name("mstat.openSettings")
 }

@@ -674,8 +674,13 @@ private struct UpdatesCard: View {
                 case .downloading, .installing:
                     EmptyView()
                 default:
-                    Button("Rechercher") { Task { await updater.check(userInitiated: true) } }
-                        .buttonStyle(SoftButtonStyle())
+                    HStack(spacing: 8) {
+                        Button("Nouveautés") { NotificationCenter.default.post(name: .showWhatsNew, object: nil) }
+                            .buttonStyle(SoftButtonStyle())
+                            .help("Notes de la version installée")
+                        Button("Rechercher") { Task { await updater.check(userInitiated: true) } }
+                            .buttonStyle(SoftButtonStyle())
+                    }
                 }
             }
             settingRow("Vérifier automatiquement", detail: "Au lancement puis toutes les 6 heures, sur GitHub.") {

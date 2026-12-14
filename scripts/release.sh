@@ -4,7 +4,8 @@
 #   2. runs the tests and builds the app, checks no local path is left in it,
 #   3. zips and signs it (Ed25519, ~/.mstat-release/updater.key), writes latest.json,
 #   4. commits the version bump, tags it, pushes, and creates the GitHub release.
-# Notes shown in the app: RELEASE_NOTES=<markdown file>, else the commit subjects since the last tag.
+# Notes shown in the app ("What's new"): RELEASE_NOTES=<markdown file>, else the commit subjects
+# since the last tag, grouped by type (scripts/release-notes.py).
 # DRY_RUN=1 stops before committing and publishing (artifacts stay in build/release/).
 set -euo pipefail
 
@@ -58,8 +59,11 @@ sha="$(shasum -a 256 "$out/$zip" | cut -d' ' -f1)"
 if [[ -n "$notes_file" ]]; then
   notes="$(cat "$notes_file")"
 else
+  # Commit subjects since the last tag, grouped for the in-app "What's new" window:
+  # feat → Nouveautés, fix → Corrections, perf → Performances; other types are left out.
   last_tag="$(git describe --tags --abbrev=0 2>/dev/null || true)"
-  notes="$(git log --format='- %s' ${last_tag:+"$last_tag"..HEAD} | grep -v '^- chore: release' || true)"
+  notes="$(git log --format='%s' ${last_tag:+"$last_tag"..HEAD} | python3 "$root/scripts/release-notes.py")"
+  [[ -n "$notes" ]] || notes="Améliorations internes."
 fi
 
 NOTES="$notes" VERSION_="$next" URL="https://github.com/$repo/releases/download/v$next/$zip" \

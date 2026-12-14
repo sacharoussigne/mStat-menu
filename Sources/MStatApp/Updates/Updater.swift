@@ -108,6 +108,9 @@ final class Updater: ObservableObject {
             try UpdateVerifier.verify(archive, manifest: manifest)
             state = .installing
             let newApp = try Self.extract(archive, expectedVersion: manifest.version)
+            // Notes for the "What's new" window shown by the new version (works offline).
+            UserDefaults.standard.set(["version": manifest.version, "notes": manifest.notes],
+                                      forKey: WhatsNewController.pendingKey)
             try Self.relaunch(replacing: target, with: newApp)
         } catch {
             state = .failed(Self.message(error))
