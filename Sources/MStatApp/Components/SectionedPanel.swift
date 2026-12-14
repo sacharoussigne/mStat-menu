@@ -21,5 +21,6 @@ struct SectionedPanel<Section: View>: View {
                 section(id)
             }
         }
+        .environment(\.theme, store.theme(for: kind))
     }
 }

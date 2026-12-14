@@ -41,7 +41,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let window = NSWindow(contentViewController: NSHostingController(rootView: root))
             window.title = "Réglages mStat"
             window.styleMask = [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView]
-            window.setContentSize(NSSize(width: 820, height: 600))
+            window.titlebarAppearsTransparent = true
+            window.titleVisibility = .hidden
+            window.isMovableByWindowBackground = true
+            window.backgroundColor = NSColor(white: 0.075, alpha: 1)
+            window.appearance = NSAppearance(named: .darkAqua)
+            window.setContentSize(NSSize(width: 960, height: 680))
             window.isReleasedWhenClosed = false
             window.delegate = self
             window.center()

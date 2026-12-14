@@ -40,17 +40,24 @@ struct Card<Content: View>: View {
 }
 
 struct PanelContainer<Content: View>: View {
+    @Environment(\.theme) private var theme
+    @Environment(\.isPanelPreview) private var isPreview
     var kind: MetricKind? = nil
     @ViewBuilder let content: Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             content
-            PanelFooter(kind: kind)
+            if !isPreview { PanelFooter(kind: kind) }
         }
         .padding(10)
         .frame(width: 320)
-        .environment(\.theme, .standard)
+        .background(alignment: .top) {
+            if let tint = theme.panelTint {
+                LinearGradient(colors: [tint.opacity(0.75), tint.opacity(0.15)], startPoint: .top, endPoint: .bottom)
+                    .ignoresSafeArea()
+            }
+        }
     }
 }
 

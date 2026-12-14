@@ -15,6 +15,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
     private var cancellables = Set<AnyCancellable>()
     /// Last drawn content per item: the image is rebuilt only when what it shows changes.
     private var drawnKeys: [MetricKind: String] = [:]
+    private var appearanceObservation: NSKeyValueObservation?
 
     init(sampler: Sampler, store: LayoutStore) {
         self.sampler = sampler
@@ -29,6 +30,32 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         sampler.didUpdate
             .sink { [weak self] _ in self?.drawLabels() }
             .store(in: &cancellables)
+    }
+
+    /// Colored items are not templates: their outline/text color must follow the menu bar (light/dark).
+    /// KVO on effectiveAppearance also fires when the image is replaced: redraw only on a real
+    /// light/dark change, otherwise every redraw would trigger another one (endless loop).
+    private func observeMenuBarAppearance() {
+        lastMenuBarDark = items.values.first.map(isDark)
+        appearanceObservation = items.values.first?.button?.observe(\.effectiveAppearance) { [weak self] _, _ in
+            DispatchQueue.main.async {
+                guard let self, let item = self.items.values.first else { return }
+                let dark = self.isDark(item)
+                guard dark != self.lastMenuBarDark else { return }
+                self.lastMenuBarDark = dark
+                self.drawLabels(force: true)
+            }
+        }
+    }
+
+    private var lastMenuBarDark: Bool?
+
+    private func isDark(_ item: NSStatusItem) -> Bool {
+        item.button?.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+    }
+
+    private func menuBarInk(_ item: NSStatusItem) -> NSColor {
+        isDark(item) ? .white : .black
     }
 
     private func apply(_ layout: MenuLayout) {
@@ -64,18 +91,21 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
             items[kind] = item
         }
         itemOrder = order
+        observeMenuBarAppearance()
     }
 
     private func drawLabels(force: Bool = false, layout: MenuLayout? = nil) {
         let layout = layout ?? store.layout
         for (kind, item) in items {
             let elements = layout.module(kind).elements
-            let ctx = MetricReadings.context(for: kind, elements: elements, sampler: sampler)
+            let colored = MetricReadings.needsColor(elements, layout: layout)
+            let ctx = MetricReadings.context(for: kind, elements: elements, sampler: sampler, layout: layout,
+                                             ink: colored ? menuBarInk(item) : nil)
             let drawings = MenuBarRenderer.drawings(elements, ctx)
             let key = MenuBarRenderer.key(drawings) + "|\(layout.spacing)"
             if !force, drawnKeys[kind] == key { continue }
             drawnKeys[kind] = key
-            item.button?.image = MenuBarRenderer.image(drawings, spacing: layout.spacing)
+            item.button?.image = MenuBarRenderer.image(drawings, spacing: layout.spacing, template: ctx.isTemplate)
         }
     }
 
@@ -130,6 +160,11 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         case .sensors: AnyView(SensorsPanel())
         }
         let popover = NSPopover()
+        switch store.layout.appearance {
+        case .auto: popover.appearance = nil
+        case .light: popover.appearance = NSAppearance(named: .aqua)
+        case .dark: popover.appearance = NSAppearance(named: .darkAqua)
+        }
         popover.behavior = .transient
         popover.animates = false
         popover.delegate = self

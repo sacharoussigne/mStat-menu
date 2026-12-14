@@ -81,6 +81,13 @@ public struct MenuElement: Codable, Identifiable, Equatable, Sendable {
     public var caption: String?
     public var secondary: Metric?
     public var vertical: Bool?
+    /// See `ElementColor` (nil = automatic).
+    public var color: String?
+
+    public var colorMode: ElementColor {
+        get { ElementColor(stored: color) }
+        set { color = newValue.stored }
+    }
 
     public init(_ kind: ElementKind, metric: Metric? = nil, caption: String? = nil,
                 secondary: Metric? = nil, vertical: Bool? = nil, id: UUID = UUID()) {
@@ -146,6 +153,8 @@ public struct ModuleLayout: Codable, Equatable, Identifiable, Sendable {
     public var enabled: Bool
     public var elements: [MenuElement]
     public var sections: [PanelSection]
+    /// Per-module color overrides: role → "#RRGGBB".
+    public var colors: [ColorRole: String]?
     public var id: MetricKind { kind }
 
     public init(kind: MetricKind, enabled: Bool = true, elements: [MenuElement], sections: [PanelSection]) {
@@ -188,6 +197,10 @@ public struct MenuLayout: Codable, Equatable, Sendable {
     public var modules: [ModuleLayout]
     /// Gap between elements of one item, in points.
     public var elementSpacing: Double?
+    public var theme: ThemeID?
+    public var panelAppearance: PanelAppearance?
+    /// Draw menu bar elements in theme colors instead of monochrome (elements set to automatic).
+    public var coloredMenuBar: Bool?
 
     public init(modules: [ModuleLayout], elementSpacing: Double? = nil) {
         self.modules = modules
@@ -197,6 +210,9 @@ public struct MenuLayout: Codable, Equatable, Sendable {
     public static var standard: MenuLayout { MenuLayout(modules: MetricKind.allCases.map(ModuleLayout.standard)) }
 
     public var spacing: Double { elementSpacing ?? 3 }
+    public var themeID: ThemeID { theme ?? .system }
+    public var appearance: PanelAppearance { panelAppearance ?? .auto }
+    public var isMenuBarColored: Bool { coloredMenuBar ?? false }
 
     public func module(_ kind: MetricKind) -> ModuleLayout {
         modules.first { $0.kind == kind } ?? .standard(kind)

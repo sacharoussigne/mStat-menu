@@ -26,6 +26,19 @@ public enum Catalog {
         }
     }
 
+    /// Color roles a module uses, with the label shown in its "Couleurs" settings.
+    public static func colorRoles(for kind: MetricKind) -> [(role: ColorRole, label: String)] {
+        switch kind {
+        case .cpu: [(.accent, "Titres"), (.user, "Utilisateur"), (.system, "Système"),
+                    (.efficiency, "Cœurs efficacité"), (.performance, "Cœurs performance"), (.gpu, "GPU")]
+        case .memory: [(.accent, "Titres"), (.app, "Applications"), (.wired, "Câblée"),
+                       (.compressed, "Compressée"), (.cached, "Cache")]
+        case .disk: [(.accent, "Titres"), (.read, "Lecture"), (.write, "Écriture")]
+        case .network: [(.accent, "Titres"), (.write, "Envoi"), (.read, "Réception")]
+        case .sensors: [(.accent, "Titres"), (.fan, "Ventilateur")]
+        }
+    }
+
     /// Metrics that make sense for elements of this module (pickers in the element editor).
     public static func metrics(for kind: MetricKind) -> [Metric] {
         switch kind {

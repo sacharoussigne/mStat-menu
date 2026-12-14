@@ -1,5 +1,6 @@
-import Foundation
+import AppKit
 import MStatLayout
+import SwiftUI
 
 /// A metric resolved for the menu bar: short text, 0...1 fraction and 0...1 history.
 struct MetricReading {
@@ -16,6 +17,13 @@ struct RenderContext {
     var perCore: [Double]
     var efficiencyCores: Int
     var readings: [Metric: MetricReading]
+    /// Outlines and text: black for a template image, else the menu bar's text color.
+    var ink: NSColor = .black
+    /// Data color per colored element; missing = monochrome (ink).
+    var elementColors: [UUID: NSColor] = [:]
+    var coresColors: (efficiency: NSColor, performance: NSColor)?
+
+    var isTemplate: Bool { elementColors.isEmpty && coresColors == nil }
 
     func reading(_ m: Metric?) -> MetricReading {
         guard let m, let r = readings[m] else { return MetricReading(text: "–", fraction: 0, history: [], widestText: "–") }
@@ -25,11 +33,54 @@ struct RenderContext {
 
 @MainActor
 enum MetricReadings {
-    static func context(for kind: MetricKind, elements: [MenuElement], sampler: Sampler) -> RenderContext {
+    /// - Parameters:
+    ///   - ink: menu bar text color; nil = monochrome template rendering (no colors).
+    static func context(for kind: MetricKind, elements: [MenuElement], sampler: Sampler,
+                        layout: MenuLayout, ink: NSColor?) -> RenderContext {
         var readings: [Metric: MetricReading] = [:]
         for m in Set(elements.flatMap(\.metrics)) { readings[m] = read(m, sampler) }
-        return RenderContext(kind: kind, perCore: sampler.cpu.perCore,
-                             efficiencyCores: sampler.cpu.efficiencyCores, readings: readings)
+        var ctx = RenderContext(kind: kind, perCore: sampler.cpu.perCore,
+                                efficiencyCores: sampler.cpu.efficiencyCores, readings: readings)
+        guard let ink else { return ctx }
+        ctx.ink = ink
+        let theme = Theme.resolved(layout.themeID, overrides: layout.module(kind).colors)
+        for e in elements {
+            // Labels stay monochrome in "colored menu bar" mode, like system menu bar text.
+            let automatic: ElementColor = layout.isMenuBarColored && e.kind != .label ? .theme : .monochrome
+            let mode = e.colorMode == .automatic ? automatic : e.colorMode
+            switch mode {
+            case .automatic, .monochrome:
+                continue
+            case let .custom(hex):
+                if let c = Color(hex: hex) { ctx.elementColors[e.id] = NSColor(c) }
+            case .theme:
+                if e.kind == .cores {
+                    ctx.coresColors = (NSColor(theme.efficiency), NSColor(theme.performance))
+                } else if e.kind == .rates {
+                    ctx.elementColors[e.id] = NSColor(theme.read)
+                } else if let m = e.metric {
+                    // Temperatures follow their level (green / orange / red).
+                    let color = m.isTemperature
+                        ? sampler.temperatureValue(m).map(Theme.temperatureColor) ?? theme.color(m.colorRole)
+                        : theme.color(m.colorRole)
+                    ctx.elementColors[e.id] = NSColor(color)
+                } else {
+                    ctx.elementColors[e.id] = NSColor(theme.accent)
+                }
+            }
+        }
+        return ctx
+    }
+
+    /// Whether any element would be drawn in color (then the image cannot be a template).
+    static func needsColor(_ elements: [MenuElement], layout: MenuLayout) -> Bool {
+        elements.contains { e in
+            switch e.colorMode {
+            case .automatic: layout.isMenuBarColored && e.kind != .label
+            case .monochrome: false
+            case .theme, .custom: true
+            }
+        }
     }
 
     static func read(_ metric: Metric, _ s: Sampler) -> MetricReading {

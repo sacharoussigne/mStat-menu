@@ -112,3 +112,34 @@ import Testing
         #expect(!SamplingNeeds.compute(layout: l, openPanel: .sensors).sensorsDetailed)
     }
 }
+
+@Suite struct AppearanceTests {
+    @Test func elementColorStoredForm() {
+        #expect(ElementColor(stored: nil) == .automatic)
+        #expect(ElementColor(stored: "mono") == .monochrome)
+        #expect(ElementColor(stored: "theme") == .theme)
+        #expect(ElementColor(stored: "#FF8800") == .custom("#FF8800"))
+        #expect(ElementColor(stored: "garbage") == .automatic)
+        var e = MenuElement(.ring, metric: .cpuTotal)
+        e.colorMode = .custom("#00FF00")
+        #expect(e.color == "#00FF00")
+    }
+
+    @Test func hexRoundTrip() throws {
+        let c = try #require(Hex.components("#3D8FFF"))
+        #expect(Hex.string(r: c.r, g: c.g, b: c.b) == "#3D8FFF")
+        #expect(Hex.components("12345") == nil)
+    }
+
+    @Test func themeAndOverridesPersist() throws {
+        var l = MenuLayout.standard
+        l.theme = .sunset
+        l.coloredMenuBar = true
+        l.modules[0].colors = [.user: "#FF0000"]
+        let back = MenuLayout.load(from: try #require(l.encoded()), legacyEnabled: { _ in nil })
+        #expect(back.themeID == .sunset)
+        #expect(back.isMenuBarColored)
+        #expect(back.module(.cpu).colors?[.user] == "#FF0000")
+        #expect(MenuLayout.standard.themeID == .system)
+    }
+}

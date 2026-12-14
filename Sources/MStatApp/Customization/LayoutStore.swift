@@ -19,6 +19,11 @@ final class LayoutStore: ObservableObject {
 
     func module(_ kind: MetricKind) -> ModuleLayout { layout.module(kind) }
 
+    /// Theme of a module: global preset plus the module's color overrides.
+    func theme(for kind: MetricKind) -> Theme {
+        Theme.resolved(layout.themeID, overrides: layout.module(kind).colors)
+    }
+
     // MARK: Mutations
 
     private func edit(_ change: (inout MenuLayout) -> Void) {
@@ -92,6 +97,31 @@ final class LayoutStore: ObservableObject {
             m = .standard(kind)
             m.enabled = enabled
         }
+    }
+
+    func setTheme(_ id: ThemeID) {
+        edit { $0.theme = id }
+    }
+
+    func setPanelAppearance(_ a: PanelAppearance) {
+        edit { $0.panelAppearance = a }
+    }
+
+    func setColoredMenuBar(_ on: Bool) {
+        edit { $0.coloredMenuBar = on }
+    }
+
+    /// nil hex removes the override (back to the theme color).
+    func setColor(_ role: ColorRole, hex: String?, in kind: MetricKind) {
+        editModule(kind) { m in
+            var colors = m.colors ?? [:]
+            colors[role] = hex
+            m.colors = colors.isEmpty ? nil : colors
+        }
+    }
+
+    func resetColors(_ kind: MetricKind) {
+        editModule(kind) { $0.colors = nil }
     }
 
     func setSpacing(_ spacing: Double) {

@@ -108,10 +108,20 @@ final class Sampler: ObservableObject {
     /// Fires once per tick, after all values are updated (menu bar redraw).
     let didUpdate = PassthroughSubject<Void, Never>()
 
+    func temperatureValue(_ m: Metric) -> Double? {
+        switch m {
+        case .cpuTemp: sensors.cpuAverage
+        case .gpuTemp: sensors.gpuAverage
+        default: nil
+        }
+    }
+
     /// Current user layout and open panel: they decide which collectors run (see SamplingNeeds).
     var layout = MenuLayout.standard
     var openPanel: MetricKind?
-    var needs: SamplingNeeds { SamplingNeeds.compute(layout: layout, openPanel: openPanel) }
+    /// Module whose panel is previewed in the settings window (collected like an open panel).
+    var previewPanel: MetricKind?
+    var needs: SamplingNeeds { SamplingNeeds.compute(layout: layout, openPanel: openPanel ?? previewPanel) }
 
     private let engine = SamplingEngine()
     private var timer: Timer?
