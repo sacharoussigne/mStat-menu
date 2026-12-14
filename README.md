@@ -1,7 +1,7 @@
 # mStat
 
 A small menu bar monitor for Apple Silicon Macs, in the spirit of iStat Menus.
-It shows four items in the menu bar (CPU, RAM, SSD, temperature + fan) and opens a detail panel on click.
+It shows five items in the menu bar (CPU, RAM, SSD, network, temperature + fan) and opens a detail panel on click.
 
 ## Build and run
 
@@ -28,6 +28,15 @@ Reorder items with ⌘ + drag in the menu bar.
 - Temperature keys are discovered at start (type `flt `, plausible value), grouped by prefix:
   `Tp` performance cores, `Te` efficiency cores, `Tg` GPU, `TH` SSD, `TB` battery, `TW` Wi-Fi.
 - Fan keys: `FNum` count, `F0Ac` actual RPM, `F0Mn`/`F0Mx` limits, `F0Tg` target, `F0Md` mode (1 = manual).
+
+## Notes on network
+
+- Byte counters come from `net.link.generic.ifdata` (`ifmibdata`): `NET_RT_IFLIST2` and `getifaddrs`
+  return values truncated to 32 bits on recent macOS. Only `en*` interfaces are counted, so VPN tunnels
+  do not double the traffic.
+- The public IP is fetched from api.ipify.org only when the user clicks the button.
+- macOS hides the Wi-Fi name without location permission; the panel asks for it on demand.
+  The app is ad-hoc signed, so macOS may ask again after each rebuild.
 
 ## Next step: fan control
 

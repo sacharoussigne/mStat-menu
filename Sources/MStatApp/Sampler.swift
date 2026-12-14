@@ -20,6 +20,7 @@ struct Sample {
     var disk: DiskSnapshot
     var sensors: SensorsSnapshot
     var gpu: Double?
+    var network: NetworkSnapshot
     var topCPU: [ProcessUsage]?
     var topMemory: [ProcessUsage]?
     var topDisk: [ProcessUsage]?
@@ -34,6 +35,7 @@ final class SamplingEngine: @unchecked Sendable {
     private var sensors: SensorsMonitor!
     private var processes: ProcessMonitor!
     private var gpu: GPUMonitor!
+    private var network: NetworkMonitor!
     private var processesWereSampled = false
 
     init() {
@@ -44,13 +46,20 @@ final class SamplingEngine: @unchecked Sendable {
             sensors = SensorsMonitor()   // ~0.4 s SMC key discovery, kept off the main thread
             processes = ProcessMonitor()
             gpu = GPUMonitor()
+            network = NetworkMonitor()
         }
+    }
+
+    /// Re-read Wi-Fi name and addresses at the next sample (after a permission change).
+    func refreshNetworkDetails() {
+        queue.async { [self] in network.invalidateDetails() }
     }
 
     func sample(includeProcesses: Bool, completion: @escaping @Sendable (Sample) -> Void) {
         queue.async { [self] in
             var s = Sample(cpu: cpu.sample(), memory: memory.sample(), disk: disk.sample(),
-                           sensors: sensors.sample(), gpu: gpu.sample())
+                           sensors: sensors.sample(), gpu: gpu.sample(),
+                           network: network.sample())
             if includeProcesses {
                 let list = processes.sample()
                 if processesWereSampled {
@@ -79,6 +88,9 @@ final class Sampler: ObservableObject {
     @Published private(set) var topMemory: [ProcessUsage] = []
     @Published private(set) var topDisk: [ProcessUsage] = []
     @Published private(set) var gpu: Double?
+    @Published private(set) var network = NetworkSnapshot()
+    @Published private(set) var uploadHistory = History()
+    @Published private(set) var downloadHistory = History()
 
     @Published private(set) var cpuHistory = History()
     @Published private(set) var cpuUserHistory = History()
@@ -122,6 +134,11 @@ final class Sampler: ObservableObject {
         tick()
     }
 
+    func refreshNetworkDetails() {
+        engine.refreshNetworkDetails()
+        tick()
+    }
+
     func tick() {
         engine.sample(includeProcesses: detailsVisible > 0) { [weak self] s in
             DispatchQueue.main.async { self?.apply(s) }
@@ -134,6 +151,9 @@ final class Sampler: ObservableObject {
         disk = s.disk
         sensors = s.sensors
         gpu = s.gpu
+        network = s.network
+        uploadHistory.append(s.network.uploadBytesPerSec)
+        downloadHistory.append(s.network.downloadBytesPerSec)
         if let p = s.topCPU { topCPU = p }
         if let p = s.topMemory { topMemory = p }
         if let p = s.topDisk { topDisk = p }

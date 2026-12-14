@@ -74,6 +74,10 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
             let peak = max(io.max() ?? 0, 1)
             return MenuBarContent(caption: "SSD", value: Self.pct(used), fraction: used,
                                   history: io.map { $0 / peak })
+        case .network:
+            let n = sampler.network
+            return MenuBarContent(caption: Fmt.rate(n.uploadBytesPerSec), value: Fmt.rate(n.downloadBytesPerSec),
+                                  fraction: 0, history: [])
         case .sensors:
             let s = sampler.sensors
             let temp = s.cpuAverage
@@ -107,6 +111,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         case .cpu: AnyView(CPUPanel())
         case .memory: AnyView(MemoryPanel())
         case .disk: AnyView(DiskPanel())
+        case .network: AnyView(NetworkPanel())
         case .sensors: AnyView(SensorsPanel())
         }
         let popover = NSPopover()

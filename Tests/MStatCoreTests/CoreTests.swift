@@ -101,3 +101,20 @@ import Testing
         #expect(RateMath.rate(from: 0, to: 10, seconds: 0) == 0)
     }
 }
+
+@Suite struct NetworkTests {
+    @Test func interfaceFilter() {
+        #expect(NetworkMath.isCounted("en0"))
+        #expect(NetworkMath.isCounted("en7"))
+        for name in ["lo0", "utun3", "awdl0", "llw0", "bridge0", "ap1", "anpi0", "gif0", "stf0"] {
+            #expect(!NetworkMath.isCounted(name), "\(name)")
+        }
+    }
+
+    @Test func signalQuality() {
+        #expect(NetworkMath.signalQuality(rssi: -50) == "Excellent")
+        #expect(NetworkMath.signalQuality(rssi: -60) == "Bon")
+        #expect(NetworkMath.signalQuality(rssi: -70) == "Moyen")
+        #expect(NetworkMath.signalQuality(rssi: -85) == "Faible")
+    }
+}

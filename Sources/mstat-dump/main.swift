@@ -47,3 +47,14 @@ for h in SensorsMonitor.hidTemperatures() { print(String(format: "  %@: %.1f °C
 let top = processes.sample().sorted { $0.cpu > $1.cpu }.prefix(5)
 print("\nTop CPU:")
 for p in top { print(String(format: "  %6.1f%%  %@", p.cpu * 100, p.name)) }
+
+let network = NetworkMonitor()
+_ = network.sample()
+Thread.sleep(forTimeInterval: 1)
+let n = network.sample()
+print("\nNetwork up \(String(format: "%.1f", n.uploadBytesPerSec / 1e3)) KB/s, down \(String(format: "%.1f", n.downloadBytesPerSec / 1e3)) KB/s")
+print("Totals since boot: received \(gb(n.totalReceived)), sent \(gb(n.totalSent))")
+if let i = n.interface {
+    print("Interface \(i.name) \(i.kind.rawValue), ssid \(i.ssid ?? "hidden"), rssi \(i.rssi.map(String.init) ?? "-") dBm, link \(i.linkRate.map { String(format: "%.0f", $0) } ?? "-") Mb/s")
+}
+print("IPv4 \(n.ipv4 ?? "-"), IPv6 \(n.ipv6 ?? "-"), router \(n.router ?? "-")")

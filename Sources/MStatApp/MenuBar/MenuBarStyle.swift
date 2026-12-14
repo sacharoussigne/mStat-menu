@@ -5,12 +5,14 @@ enum MenuBarStyle: String, CaseIterable {
     case text    // caption over value
     case bar     // caption over a capsule bar
     case graph   // vertical caption + mini history graph
+    case rates   // "↑ upload" over "↓ download"
 
     static func current(for kind: MetricKind) -> MenuBarStyle {
         switch kind {
         case .cpu: .graph
         case .memory, .disk: .bar
         case .sensors: .text
+        case .network: .rates
         }
     }
 }

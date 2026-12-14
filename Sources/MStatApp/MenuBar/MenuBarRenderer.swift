@@ -9,6 +9,7 @@ enum MenuBarRenderer {
         case .text: text(c)
         case .bar: bar(c)
         case .graph: graph(c)
+        case .rates: rates(up: c.caption, down: c.value)
         }
     }
 
@@ -58,6 +59,17 @@ enum MenuBarRenderer {
                                width: max(2.5, (outer.width - 3.6) * f), height: outer.height - 3.6)
             NSColor.black.setFill()
             NSBezierPath(roundedRect: inner, xRadius: 2.2, yRadius: 2.2).fill()
+        }
+    }
+
+    /// Two right-aligned lines with arrows. Fixed width so the item does not jitter as rates change.
+    static func rates(up: String, down: String) -> NSImage {
+        let font = NSFont.monospacedDigitSystemFont(ofSize: 9.5, weight: .medium)
+        let w = width(of: "↑ 1000 Ko/s", font) + 2
+        return make(width: w) { _ in
+            let a = attrs(font, align: .right)
+            ("↑ " + up as NSString).draw(in: NSRect(x: 0, y: 10.5, width: w, height: 11.5), withAttributes: a)
+            ("↓ " + down as NSString).draw(in: NSRect(x: 0, y: 0, width: w, height: 11.5), withAttributes: a)
         }
     }
 

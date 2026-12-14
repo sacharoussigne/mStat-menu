@@ -25,9 +25,9 @@ struct DiskPanel: View {
 
             Card {
                 HStack {
-                    bigRate(d.readBytesPerSec, label: "Lecture", color: theme.read)
+                    BigRate(bytesPerSec: d.readBytesPerSec, label: "Lecture", color: theme.read)
                     Spacer()
-                    bigRate(d.writeBytesPerSec, label: "Écriture", color: theme.write)
+                    BigRate(bytesPerSec: d.writeBytesPerSec, label: "Écriture", color: theme.write)
                 }
                 .padding(.horizontal, 16)
                 MirroredBars(up: sampler.readHistory.values, down: sampler.writeHistory.values,
@@ -49,17 +49,6 @@ struct DiskPanel: View {
                     ProcessRow(process: p, values: [short(p.diskRead), short(p.diskWrite)])
                 }
             }
-        }
-    }
-
-    private func bigRate(_ bps: Double, label: String, color: Color) -> some View {
-        let (value, unit) = Fmt.rateParts(bps)
-        return VStack(spacing: 1) {
-            HStack(alignment: .firstTextBaseline, spacing: 2) {
-                Text(value).font(.system(size: 22, weight: .semibold, design: .rounded).monospacedDigit())
-                Text(unit).font(.system(size: 12, weight: .semibold, design: .rounded))
-            }
-            LegendRow(color: color, label: label, value: "").fixedSize()
         }
     }
 
