@@ -1,0 +1,72 @@
+import Darwin
+import Foundation
+
+public struct ProcessUsage: Sendable, Identifiable {
+    public var id: Int32 { pid }
+    public var pid: Int32
+    public var name: String
+    public var cpu: Double        // fraction of one core (1.0 = 100 %)
+    public var memory: UInt64     // physical footprint, bytes
+}
+
+/// Per-process CPU and memory, limited to processes readable by the current user.
+public final class ProcessMonitor {
+    private var lastCPUTime: [Int32: UInt64] = [:]   // nanoseconds
+    private var lastSample: UInt64 = 0
+    private let timebase: mach_timebase_info_data_t = {
+        var tb = mach_timebase_info_data_t()
+        mach_timebase_info(&tb)
+        return tb
+    }()
+
+    public init() {}
+
+    public func sample() -> [ProcessUsage] {
+        let count = proc_listallpids(nil, 0)
+        guard count > 0 else { return [] }
+        var pids = [Int32](repeating: 0, count: Int(count) * 2)
+        let n = proc_listallpids(&pids, Int32(pids.count * MemoryLayout<Int32>.size))
+        let now = mach_absolute_time()
+        let elapsedNs = Double(toNanos(now &- lastSample))
+        var result: [ProcessUsage] = []
+        var times: [Int32: UInt64] = [:]
+
+        for pid in pids.prefix(Int(n)) where pid > 0 {
+            var info = rusage_info_v2()
+            let ok = withUnsafeMutablePointer(to: &info) {
+                $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) {
+                    proc_pid_rusage(pid, RUSAGE_INFO_V2, $0)
+                }
+            }
+            guard ok == 0 else { continue }
+            let cpuNs = toNanos(info.ri_user_time + info.ri_system_time)
+            times[pid] = cpuNs
+            var cpu = 0.0
+            if lastSample != 0, elapsedNs > 0, let prev = lastCPUTime[pid], cpuNs >= prev {
+                cpu = Double(cpuNs - prev) / elapsedNs
+            }
+            result.append(ProcessUsage(pid: pid, name: Self.name(of: pid), cpu: cpu,
+                                       memory: info.ri_phys_footprint))
+        }
+        lastCPUTime = times
+        lastSample = now
+        return result
+    }
+
+    public func reset() {
+        lastCPUTime = [:]
+        lastSample = 0
+    }
+
+    private func toNanos(_ t: UInt64) -> UInt64 {
+        t &* UInt64(timebase.numer) / UInt64(timebase.denom)
+    }
+
+    static func name(of pid: Int32) -> String {
+        var buf = [CChar](repeating: 0, count: Int(MAXPATHLEN))
+        if proc_name(pid, &buf, UInt32(buf.count)) > 0 {
+            return String(cString: buf)
+        }
+        return "pid \(pid)"
+    }
+}
