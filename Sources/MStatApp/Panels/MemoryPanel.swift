@@ -2,34 +2,43 @@ import SwiftUI
 
 struct MemoryPanel: View {
     @EnvironmentObject var sampler: Sampler
-
-    private var pressure: (String, Color) {
-        switch sampler.memory.pressureLevel {
-        case 4: ("Critique", .red)
-        case 2: ("Élevée", .orange)
-        default: ("Normale", .green)
-        }
-    }
+    @Environment(\.theme) private var theme
 
     var body: some View {
         let m = sampler.memory
+        let total = Double(max(m.total, 1))
         PanelContainer {
-            PanelHeader(title: "Mémoire", value: Fmt.percent(m.usedFraction))
-            Sparkline(values: sampler.memoryHistory.values, maxValue: 1, color: .purple)
-            InfoRow(label: "Utilisée", value: "\(Fmt.bytes(m.used)) / \(Fmt.bytes(m.total))")
-            InfoRow(label: "Pression", value: pressure.0, color: pressure.1)
+            Card {
+                HStack {
+                    Spacer()
+                    RingGauge(fraction: m.pressure, color: theme.level(m.pressure),
+                              value: Fmt.percentNumber(m.pressure), unit: "%", caption: "Pression", size: 104)
+                    Spacer()
+                    RingGauge(segments: [
+                        RingSegment(fraction: Double(m.app) / total, color: theme.app),
+                        RingSegment(fraction: Double(m.wired) / total, color: theme.wired),
+                        RingSegment(fraction: Double(m.compressed) / total, color: theme.compressed),
+                    ], value: Fmt.percentNumber(m.usedFraction), unit: "%", caption: "Mémoire", size: 104)
+                    Spacer()
+                }
+                .padding(.vertical, 4)
+            }
 
-            SectionTitle("Répartition")
-            InfoRow(label: "Applications", value: Fmt.bytes(m.app), color: .blue)
-            InfoRow(label: "Câblée", value: Fmt.bytes(m.wired), color: .orange)
-            InfoRow(label: "Compressée", value: Fmt.bytes(m.compressed), color: .purple)
-            InfoRow(label: "Fichiers en cache", value: Fmt.bytes(m.cached), color: .gray)
-            InfoRow(label: "Swap", value: "\(Fmt.bytes(m.swapUsed)) / \(Fmt.bytes(m.swapTotal))",
-                    color: m.swapUsed > 0 ? .red : .gray)
+            Card(trailing: "\(Fmt.bytes(m.used)) / \(Fmt.bytes(m.total))") {
+                LegendRow(color: theme.app, label: "Applications", value: Fmt.bytes(m.app))
+                LegendRow(color: theme.wired, label: "Câblée", value: Fmt.bytes(m.wired))
+                LegendRow(color: theme.compressed, label: "Compressée", value: Fmt.bytes(m.compressed))
+                LegendRow(color: theme.cached, label: "Fichiers en cache", value: Fmt.bytes(m.cached))
+                LegendRow(color: theme.track, label: "Libre", value: Fmt.bytes(m.free))
+                Divider()
+                LegendRow(color: nil, label: "Swap", value: "\(Fmt.bytes(m.swapUsed)) / \(Fmt.bytes(m.swapTotal))",
+                          valueColor: m.swapUsed > 0 ? theme.system : nil)
+            }
 
-            SectionTitle("Processus")
-            ForEach(sampler.topMemory) { p in
-                InfoRow(label: p.name, value: Fmt.bytes(p.memory))
+            Card("Processus", trailing: "Mémoire") {
+                ForEach(sampler.topMemory) { p in
+                    ProcessRow(process: p, values: [Fmt.bytes(p.memory)])
+                }
             }
         }
     }

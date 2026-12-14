@@ -19,8 +19,10 @@ struct Sample {
     var memory: MemorySnapshot
     var disk: DiskSnapshot
     var sensors: SensorsSnapshot
+    var gpu: Double?
     var topCPU: [ProcessUsage]?
     var topMemory: [ProcessUsage]?
+    var topDisk: [ProcessUsage]?
 }
 
 /// Owns the monitors. All calls run on its private serial queue.
@@ -31,6 +33,7 @@ final class SamplingEngine: @unchecked Sendable {
     private var disk: DiskMonitor!
     private var sensors: SensorsMonitor!
     private var processes: ProcessMonitor!
+    private var gpu: GPUMonitor!
     private var processesWereSampled = false
 
     init() {
@@ -40,17 +43,20 @@ final class SamplingEngine: @unchecked Sendable {
             disk = DiskMonitor()
             sensors = SensorsMonitor()   // ~0.4 s SMC key discovery, kept off the main thread
             processes = ProcessMonitor()
+            gpu = GPUMonitor()
         }
     }
 
     func sample(includeProcesses: Bool, completion: @escaping @Sendable (Sample) -> Void) {
         queue.async { [self] in
             var s = Sample(cpu: cpu.sample(), memory: memory.sample(), disk: disk.sample(),
-                           sensors: sensors.sample())
+                           sensors: sensors.sample(), gpu: gpu.sample())
             if includeProcesses {
                 let list = processes.sample()
                 if processesWereSampled {
                     s.topCPU = Array(list.sorted { $0.cpu > $1.cpu }.prefix(6))
+                    s.topDisk = Array(list.filter { $0.diskRead + $0.diskWrite > 0 }
+                        .sorted { $0.diskRead + $0.diskWrite > $1.diskRead + $1.diskWrite }.prefix(5))
                 }
                 s.topMemory = Array(list.sorted { $0.memory > $1.memory }.prefix(6))
                 processesWereSampled = true
@@ -71,8 +77,13 @@ final class Sampler: ObservableObject {
     @Published private(set) var sensors = SensorsSnapshot()
     @Published private(set) var topCPU: [ProcessUsage] = []
     @Published private(set) var topMemory: [ProcessUsage] = []
+    @Published private(set) var topDisk: [ProcessUsage] = []
+    @Published private(set) var gpu: Double?
 
     @Published private(set) var cpuHistory = History()
+    @Published private(set) var cpuUserHistory = History()
+    @Published private(set) var cpuSystemHistory = History()
+    @Published private(set) var gpuHistory = History()
     @Published private(set) var memoryHistory = History()
     @Published private(set) var readHistory = History()
     @Published private(set) var writeHistory = History()
@@ -122,9 +133,14 @@ final class Sampler: ObservableObject {
         memory = s.memory
         disk = s.disk
         sensors = s.sensors
+        gpu = s.gpu
         if let p = s.topCPU { topCPU = p }
         if let p = s.topMemory { topMemory = p }
+        if let p = s.topDisk { topDisk = p }
         cpuHistory.append(s.cpu.total)
+        cpuUserHistory.append(s.cpu.user)
+        cpuSystemHistory.append(s.cpu.system)
+        gpuHistory.append(s.gpu ?? 0)
         memoryHistory.append(s.memory.usedFraction)
         readHistory.append(s.disk.readBytesPerSec)
         writeHistory.append(s.disk.writeBytesPerSec)

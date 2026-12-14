@@ -12,6 +12,8 @@ public struct MemorySnapshot: Sendable {
     public var swapUsed: UInt64 = 0
     public var swapTotal: UInt64 = 0
     public var pressureLevel = 1   // 1 normal, 2 warning, 4 critical
+    /// Memory pressure 0...1, same scale as Activity Monitor (1 - kern.memorystatus_level / 100).
+    public var pressure: Double = 0
 
     /// Same definition as Activity Monitor: app + wired + compressed.
     public var used: UInt64 { app + wired + compressed }
@@ -29,6 +31,11 @@ public struct VMPageCounts: Sendable {
 }
 
 public enum MemoryMath {
+    /// `kern.memorystatus_level` is the percentage of memory still available.
+    public static func pressure(fromAvailableLevel level: Int) -> Double {
+        Double(100 - min(100, max(0, level))) / 100
+    }
+
     public static func snapshot(pages p: VMPageCounts, pageSize: UInt64, total: UInt64) -> MemorySnapshot {
         var m = MemorySnapshot()
         m.total = total
@@ -69,6 +76,7 @@ public final class MemoryMonitor {
             m.swapTotal = swap.xsu_total
         }
         m.pressureLevel = max(1, sysctlInt("kern.memorystatus_vm_pressure_level"))
+        m.pressure = MemoryMath.pressure(fromAvailableLevel: sysctlInt("kern.memorystatus_level"))
         return m
     }
 }

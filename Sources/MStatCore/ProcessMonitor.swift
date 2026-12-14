@@ -7,11 +7,22 @@ public struct ProcessUsage: Sendable, Identifiable {
     public var name: String
     public var cpu: Double        // fraction of one core (1.0 = 100 %)
     public var memory: UInt64     // physical footprint, bytes
+    public var diskRead: Double = 0   // bytes per second
+    public var diskWrite: Double = 0  // bytes per second
+}
+
+public enum RateMath {
+    /// Bytes per second between two cumulative counters; 0 if the counter went back or no time elapsed.
+    public static func rate(from previous: UInt64, to current: UInt64, seconds: Double) -> Double {
+        guard seconds > 0, current >= previous else { return 0 }
+        return Double(current - previous) / seconds
+    }
 }
 
 /// Per-process CPU and memory, limited to processes readable by the current user.
 public final class ProcessMonitor {
     private var lastCPUTime: [Int32: UInt64] = [:]   // nanoseconds
+    private var lastDiskIO: [Int32: (read: UInt64, write: UInt64)] = [:]
     private var lastSample: UInt64 = 0
     private let timebase: mach_timebase_info_data_t = {
         var tb = mach_timebase_info_data_t()
@@ -31,6 +42,8 @@ public final class ProcessMonitor {
         let elapsedNs = Double(toNanos(now &- lastSample))
         var result: [ProcessUsage] = []
         var times: [Int32: UInt64] = [:]
+        var diskIO: [Int32: (read: UInt64, write: UInt64)] = [:]
+        let elapsedSec = elapsedNs / 1e9
 
         for pid in pids.prefix(Int(n)) where pid > 0 {
             var info = rusage_info_v2()
@@ -46,16 +59,24 @@ public final class ProcessMonitor {
             if lastSample != 0, elapsedNs > 0, let prev = lastCPUTime[pid], cpuNs >= prev {
                 cpu = Double(cpuNs - prev) / elapsedNs
             }
-            result.append(ProcessUsage(pid: pid, name: Self.name(of: pid), cpu: cpu,
-                                       memory: info.ri_phys_footprint))
+            let io = (read: info.ri_diskio_bytesread, write: info.ri_diskio_byteswritten)
+            diskIO[pid] = io
+            var usage = ProcessUsage(pid: pid, name: Self.name(of: pid), cpu: cpu, memory: info.ri_phys_footprint)
+            if lastSample != 0, let prev = lastDiskIO[pid] {
+                usage.diskRead = RateMath.rate(from: prev.read, to: io.read, seconds: elapsedSec)
+                usage.diskWrite = RateMath.rate(from: prev.write, to: io.write, seconds: elapsedSec)
+            }
+            result.append(usage)
         }
         lastCPUTime = times
+        lastDiskIO = diskIO
         lastSample = now
         return result
     }
 
     public func reset() {
         lastCPUTime = [:]
+        lastDiskIO = [:]
         lastSample = 0
     }
 

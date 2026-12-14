@@ -3,30 +3,6 @@ import Combine
 import MStatCore
 import SwiftUI
 
-/// Draws the two-line menu bar label (small caption over value), as a template image.
-enum StatusRenderer {
-    static func image(top: String, bottom: String, width: CGFloat) -> NSImage {
-        let height: CGFloat = 22
-        let image = NSImage(size: NSSize(width: width, height: height), flipped: false) { _ in
-            let style = NSMutableParagraphStyle()
-            style.alignment = .center
-            let topAttrs: [NSAttributedString.Key: Any] = [
-                .font: NSFont.systemFont(ofSize: 8, weight: .semibold),
-                .paragraphStyle: style, .foregroundColor: NSColor.black,
-            ]
-            let bottomAttrs: [NSAttributedString.Key: Any] = [
-                .font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .medium),
-                .paragraphStyle: style, .foregroundColor: NSColor.black,
-            ]
-            (top as NSString).draw(in: NSRect(x: 0, y: 11.5, width: width, height: 10), withAttributes: topAttrs)
-            (bottom as NSString).draw(in: NSRect(x: 0, y: -0.5, width: width, height: 13), withAttributes: bottomAttrs)
-            return true
-        }
-        image.isTemplate = true
-        return image
-    }
-}
-
 @MainActor
 final class StatusBarController: NSObject, NSPopoverDelegate {
     private let sampler: Sampler
@@ -81,21 +57,38 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
     }
 
     private func label(for kind: MetricKind) -> NSImage {
+        MenuBarRenderer.image(.current(for: kind), content(for: kind))
+    }
+
+    private func content(for kind: MetricKind) -> MenuBarContent {
         switch kind {
         case .cpu:
-            return StatusRenderer.image(top: "CPU", bottom: Self.pct(sampler.cpu.total), width: 34)
+            return MenuBarContent(caption: "CPU", value: Self.pct(sampler.cpu.total),
+                                  fraction: sampler.cpu.total, history: sampler.cpuHistory.values)
         case .memory:
-            return StatusRenderer.image(top: "RAM", bottom: Self.pct(sampler.memory.usedFraction), width: 34)
+            return MenuBarContent(caption: "MEM", value: Self.pct(sampler.memory.usedFraction),
+                                  fraction: sampler.memory.usedFraction, history: sampler.memoryHistory.values)
         case .disk:
-            return StatusRenderer.image(top: "SSD", bottom: Self.pct(sampler.disk.main?.usedFraction ?? 0), width: 34)
+            let used = sampler.disk.main?.usedFraction ?? 0
+            let io = zip(sampler.readHistory.values, sampler.writeHistory.values).map(+)
+            let peak = max(io.max() ?? 0, 1)
+            return MenuBarContent(caption: "SSD", value: Self.pct(used), fraction: used,
+                                  history: io.map { $0 / peak })
         case .sensors:
-            let temp = sampler.sensors.cpuAverage.map { String(format: "%.0f°", $0) } ?? "–"
-            let fan = sampler.sensors.fans.first.map { String(format: "%.0f rpm", $0.rpm) } ?? "CPU"
-            return StatusRenderer.image(top: fan, bottom: temp, width: 42)
+            let s = sampler.sensors
+            let temp = s.cpuAverage
+            let fan = s.fans.first
+            return MenuBarContent(
+                caption: fan.map { $0.rpm > 0 ? String(format: "%.0f rpm", $0.rpm) : "FAN OFF" } ?? "CPU",
+                value: temp.map { String(format: "%.0f°", $0) } ?? "–",
+                fraction: temp.map(Theme.temperatureFraction) ?? 0,
+                history: sampler.cpuTempHistory.values.map(Theme.temperatureFraction))
         }
     }
 
-    private static func pct(_ f: Double) -> String { String(format: "%.0f%%", f * 100) }
+    private static func pct(_ f: Double) -> String {
+        String(format: "%.0f%%", (f.isFinite ? min(max(f, 0), 1) : 0) * 100)
+    }
 
     @objc private func togglePopover(_ sender: NSStatusBarButton) {
         guard let raw = sender.identifier?.rawValue, let kind = MetricKind(rawValue: raw) else { return }

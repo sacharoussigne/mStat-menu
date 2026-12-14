@@ -17,11 +17,13 @@ print(String(format: "\nCPU total %.1f%% (user %.1f%%, system %.1f%%) load %.2f 
              c.total * 100, c.user * 100, c.system * 100, c.loadAverage.0, c.loadAverage.1, c.loadAverage.2))
 print("Cores (\(c.performanceCores)P + \(c.efficiencyCores)E):",
       c.perCore.map { String(format: "%.0f", $0 * 100) }.joined(separator: " "))
+print(String(format: "Clusters: E %.0f%%, P %.0f%%", c.efficiencyUsage * 100, c.performanceUsage * 100))
+print("GPU:", GPUMonitor().sample().map { String(format: "%.0f%%", $0 * 100) } ?? "n/a")
 
 let m = MemoryMonitor().sample()
 let gb = { (b: UInt64) in String(format: "%.2f GB", Double(b) / 1_073_741_824) }
 print("\nRAM used \(gb(m.used)) / \(gb(m.total)) (app \(gb(m.app)), wired \(gb(m.wired)), compressed \(gb(m.compressed)), cached \(gb(m.cached)))")
-print("Swap \(gb(m.swapUsed)) / \(gb(m.swapTotal)), pressure level \(m.pressureLevel)")
+print("Swap \(gb(m.swapUsed)) / \(gb(m.swapTotal)), pressure level \(m.pressureLevel), pressure \(Int(m.pressure * 100))%")
 
 let d = disk.sample()
 print("\nDisk read \(String(format: "%.1f", d.readBytesPerSec / 1e6)) MB/s, write \(String(format: "%.1f", d.writeBytesPerSec / 1e6)) MB/s")

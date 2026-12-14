@@ -10,6 +10,11 @@ public struct CPUSnapshot: Sendable {
     public var performanceCores = 0
     public var efficiencyCores = 0
     public var loadAverage: (Double, Double, Double) = (0, 0, 0)
+
+    /// Apple Silicon numbers efficiency cores first, then performance cores.
+    public var efficiencyUsage: Double { CPUMath.mean(perCore.prefix(efficiencyCores)) }
+    public var performanceUsage: Double { CPUMath.mean(perCore.dropFirst(efficiencyCores)) }
+    public func isEfficiencyCore(_ index: Int) -> Bool { index < efficiencyCores }
 }
 
 /// Raw tick counters for one core: user, system, idle, nice.
@@ -21,6 +26,10 @@ public struct CoreTicks: Equatable, Sendable {
 }
 
 public enum CPUMath {
+    public static func mean<C: Collection>(_ values: C) -> Double where C.Element == Double {
+        values.isEmpty ? 0 : values.reduce(0, +) / Double(values.count)
+    }
+
     /// Usage between two samples: (user, system, total) as fractions of elapsed ticks.
     public static func usage(from a: CoreTicks, to b: CoreTicks) -> (user: Double, system: Double, total: Double) {
         let user = Double(b.user &- a.user) + Double(b.nice &- a.nice)

@@ -75,3 +75,29 @@ import Testing
         #expect(abs(f.fraction - 0.5) < 1e-9)
     }
 }
+
+@Suite struct RedesignDataTests {
+    @Test func memoryPressureFromAvailableLevel() {
+        #expect(MemoryMath.pressure(fromAvailableLevel: 33) == 0.67)
+        #expect(MemoryMath.pressure(fromAvailableLevel: 100) == 0)
+        #expect(MemoryMath.pressure(fromAvailableLevel: -5) == 1)
+    }
+
+    @Test func clusterAverages() {
+        var c = CPUSnapshot()
+        c.efficiencyCores = 2
+        c.performanceCores = 2
+        c.perCore = [0.2, 0.4, 0.8, 1.0]
+        #expect(abs(c.efficiencyUsage - 0.3) < 1e-9)
+        #expect(abs(c.performanceUsage - 0.9) < 1e-9)
+        #expect(c.isEfficiencyCore(1))
+        #expect(!c.isEfficiencyCore(2))
+        #expect(CPUSnapshot().performanceUsage == 0)
+    }
+
+    @Test func rateMath() {
+        #expect(RateMath.rate(from: 1_000, to: 3_000, seconds: 2) == 1_000)
+        #expect(RateMath.rate(from: 3_000, to: 1_000, seconds: 2) == 0)
+        #expect(RateMath.rate(from: 0, to: 10, seconds: 0) == 0)
+    }
+}
