@@ -1,10 +1,17 @@
 import Foundation
 
-/// Temperature a rule watches: a sensor group (hottest sensor of the group) or one SMC key.
+/// Temperature a rule watches: a sensor group (hottest sensor of the group), a global value or one SMC key.
 public enum SensorSource: Codable, Hashable, Sendable {
-    /// Raw value of `SensorGroup` in MStatCore, e.g. "cpuPerformance".
+    /// `SensorGroup` id in MStatCore (e.g. "cpuPerformance"), or one of the global ids below.
     case group(String)
     case key(String)
+
+    /// Average of every CPU core sensor: the CPU temperature shown in the menu bar and panels.
+    public static let cpuAverage = SensorSource.group("cpu.avg")
+    /// Hottest CPU core sensor, performance and efficiency cores together.
+    public static let cpuMax = SensorSource.group("cpu.max")
+    /// Average of the GPU sensors.
+    public static let gpuAverage = SensorSource.group("gpu.avg")
 }
 
 public struct FanTier: Codable, Hashable, Sendable {

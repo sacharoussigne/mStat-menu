@@ -269,7 +269,12 @@ private struct SensorPicker: View {
 
     var body: some View {
         Picker("", selection: $source) {
-            Section("Recommandés") {
+            Section("Global") {
+                Text("CPU global (moyenne)\(temp(snapshot.cpuAverage))").tag(SensorSource.cpuAverage)
+                Text("CPU global (max)\(temp(snapshot.cpuMax))").tag(SensorSource.cpuMax)
+                Text("GPU global (moyenne)\(temp(snapshot.gpuAverage))").tag(SensorSource.gpuAverage)
+            }
+            Section("Par groupe (capteur le plus chaud)") {
                 ForEach(Self.groups, id: \.id) { g in
                     Text("\(g.rawValue) (max)\(temp(snapshot.maximum([g])))").tag(SensorSource.group(g.id))
                 }

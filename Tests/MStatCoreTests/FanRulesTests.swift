@@ -79,3 +79,14 @@ import Testing
         #expect(FanSettings.load(Data("{".utf8)) == FanSettings())
     }
 }
+
+@Suite struct GlobalSourceTests {
+    @Test func globalSourcesPersistAndEvaluate() throws {
+        let rule = FanRule(name: "CPU", source: .cpuAverage, tiers: [FanTier(70, 4000)])
+        let s = FanSettings(enabled: true, rules: [rule, FanRule(name: "GPU", source: .gpuAverage, tiers: [FanTier(60, 5000)])])
+        #expect(FanSettings.load(try #require(s.encoded())) == s)
+        let temps: [SensorSource: Double] = [.cpuAverage: 72, .gpuAverage: 55]
+        let d = FanEvaluator().decide(fan: 0, settings: s, temperature: { temps[$0] }, cpuMax: 80, fanMax: 6550)
+        #expect(d.rpm == 4000 && d.ruleID == rule.id)
+    }
+}

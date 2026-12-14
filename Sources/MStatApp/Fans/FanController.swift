@@ -121,6 +121,9 @@ final class FanController: ObservableObject {
     /// Hottest sensor of a group, or one sensor by key.
     func temperature(_ source: SensorSource, in snap: SensorsSnapshot) -> Double? {
         switch source {
+        case .cpuAverage: return snap.cpuAverage
+        case .cpuMax: return snap.cpuMax
+        case .gpuAverage: return snap.gpuAverage
         case let .group(raw):
             guard let group = SensorGroup.from(id: raw) else { return nil }
             return snap.maximum([group])
