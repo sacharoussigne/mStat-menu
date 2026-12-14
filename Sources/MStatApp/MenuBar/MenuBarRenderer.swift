@@ -21,11 +21,12 @@ enum MenuBarRenderer {
         guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(ceil(width * scale)),
                                          pixelsHigh: Int(height * scale), bitsPerSample: 8, samplesPerPixel: 4,
                                          hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
-                                         bytesPerRow: 0, bitsPerPixel: 0),
-              let context = NSGraphicsContext(bitmapImageRep: rep) else {
+                                         bytesPerRow: 0, bitsPerPixel: 0) else {
             return NSImage(size: size)
         }
+        // Point size must be set before creating the context, which takes its scale from it.
         rep.size = size
+        guard let context = NSGraphicsContext(bitmapImageRep: rep) else { return NSImage(size: size) }
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = context
         draw(NSRect(origin: .zero, size: size))
