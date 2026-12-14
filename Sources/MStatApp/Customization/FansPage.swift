@@ -305,8 +305,9 @@ private struct TierRow: View {
         HStack(spacing: 12) {
             Text("Si ≥").font(.system(size: 12)).foregroundStyle(.white.opacity(0.6))
             Stepper(value: Binding(get: { tier.celsius }, set: { change(FanTier($0, tier.rpm)) }), in: 30...105, step: 1) {
-                Text(String(format: "%.0f °C", tier.celsius)).font(.system(size: 13, weight: .semibold).monospacedDigit())
-                    .frame(width: 52, alignment: .trailing)
+                InlineNumber(value: tier.celsius, display: String(format: "%.0f °C", tier.celsius), range: 30...105,
+                             accent: accent) { change(FanTier($0, tier.rpm)) }
+                    .frame(width: 56, alignment: .trailing)
             }
             .fixedSize()
             Image(systemName: "arrow.right").font(.system(size: 11)).foregroundStyle(.white.opacity(0.4))
@@ -314,9 +315,10 @@ private struct TierRow: View {
                                   set: { change(FanTier(tier.celsius, ($0 / 50).rounded() * 50)) }),
                    in: minRPM...max(maxRPM, minRPM + 1))
                 .tint(accent)
-            Text(tier.rpm >= maxRPM ? "Max" : String(format: "%.0f tr/min", tier.rpm))
-                .font(.system(size: 12.5).monospacedDigit())
-                .frame(width: 80, alignment: .trailing)
+            InlineNumber(value: tier.rpm, display: tier.rpm >= maxRPM ? "Max" : String(format: "%.0f tr/min", tier.rpm),
+                         range: minRPM...max(maxRPM, minRPM + 1), step: 10,
+                         font: .system(size: 12.5).monospacedDigit(), accent: accent) { change(FanTier(tier.celsius, $0)) }
+                .frame(width: 84, alignment: .trailing)
             Button { change(nil) } label: { Image(systemName: "minus.circle") }
                 .buttonStyle(.plain)
                 .foregroundStyle(.white.opacity(canRemove ? 0.55 : 0.15))

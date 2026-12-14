@@ -90,3 +90,16 @@ import Testing
         #expect(d.rpm == 4000 && d.ruleID == rule.id)
     }
 }
+
+@Suite struct NumberInputTests {
+    @Test func parsesTypedValues() {
+        #expect(NumberInput.parse("4 500", range: 2317...6550, step: 10) == 4500)
+        #expect(NumberInput.parse("4500 tr/min", range: 2317...6550, step: 10) == 4500)
+        #expect(NumberInput.parse("4504", range: 2317...6550, step: 10) == 4500)
+        #expect(NumberInput.parse("9000", range: 2317...6550, step: 10) == 6550)   // clamped
+        #expect(NumberInput.parse("72,6", range: 30...105) == 73)
+        #expect(NumberInput.parse("10", range: 30...105) == 30)
+        #expect(NumberInput.parse("abc", range: 30...105) == nil)
+        #expect(NumberInput.parse("", range: 30...105) == nil)
+    }
+}
