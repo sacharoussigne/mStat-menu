@@ -2,6 +2,7 @@ import Foundation
 import MStatCore
 
 // Debug tool: print every metric once, to compare with Activity Monitor / powermetrics.
+if CommandLine.arguments.dropFirst().first == "bench" { runBench(); exit(0) }
 let cpu = CPUMonitor()
 let processes = ProcessMonitor()
 _ = processes.sample()

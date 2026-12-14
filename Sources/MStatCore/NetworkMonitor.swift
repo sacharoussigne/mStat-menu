@@ -76,8 +76,8 @@ public final class NetworkMonitor {
         lastCounters = counters
         lastTime = now
 
-        // Addresses and Wi-Fi details change rarely: refresh every 10 s.
-        if now.timeIntervalSince(lastDetailsRefresh) > 10 {
+        // Addresses and Wi-Fi details change rarely; CoreWLAN calls are not free: refresh every 30 s.
+        if now.timeIntervalSince(lastDetailsRefresh) > 30 {
             cachedDetails = readDetails()
             lastDetailsRefresh = now
         }

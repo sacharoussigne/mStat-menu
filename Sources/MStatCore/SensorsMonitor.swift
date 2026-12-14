@@ -79,13 +79,25 @@ public final class SensorsMonitor {
 
     static func plausible(_ c: Double) -> Bool { c > 5 && c < 130 }
 
-    public func sample() -> SensorsSnapshot {
+    private var lastTemperatures: [TemperatureSensor] = []
+    private var lastTemperatureRead = Date.distantPast
+
+    /// - Parameter detailed: a panel is open. Then every sensor is read on each call.
+    ///   Otherwise only the summary groups (not `.other`) are read, at most every `idleInterval` seconds:
+    ///   temperatures move slowly and SMC reads are the most expensive part of a tick.
+    public func sample(detailed: Bool = true, idleInterval: TimeInterval = 6) -> SensorsSnapshot {
         guard let smc else { return SensorsSnapshot() }
         var snap = SensorsSnapshot()
-        snap.temperatures = tempKeys.compactMap { key in
-            guard let c = smc.readDouble(key), Self.plausible(c) else { return nil }
-            return TemperatureSensor(key: key, group: .forSMCKey(key), celsius: c)
+        let now = Date()
+        if detailed || now.timeIntervalSince(lastTemperatureRead) >= idleInterval || lastTemperatures.isEmpty {
+            let keys = detailed ? tempKeys : tempKeys.filter { SensorGroup.forSMCKey($0) != .other }
+            lastTemperatures = keys.compactMap { key in
+                guard let c = smc.readDouble(key), Self.plausible(c) else { return nil }
+                return TemperatureSensor(key: key, group: .forSMCKey(key), celsius: c)
+            }
+            lastTemperatureRead = now
         }
+        snap.temperatures = lastTemperatures
         let fanCount = Int(smc.readDouble("FNum") ?? 0)
         snap.fans = (0..<fanCount).map { i in
             FanInfo(id: i,

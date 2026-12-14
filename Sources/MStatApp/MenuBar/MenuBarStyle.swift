@@ -23,4 +23,17 @@ struct MenuBarContent {
     var value: String
     var fraction: Double
     var history: [Double]   // values in 0...1
+
+    /// What the drawn image depends on, quantized to what is visible at menu bar size.
+    func drawKey(_ style: MenuBarStyle) -> String {
+        switch style {
+        case .text, .rates:
+            return "\(caption)|\(value)"
+        case .bar:
+            return "\(caption)|\(Int((fraction.isFinite ? fraction : 0) * 50))"
+        case .graph:
+            let bars = history.suffix(18).map { String(Int(($0.isFinite ? min(max($0, 0), 1) : 0) * 16)) }
+            return "\(caption)|" + bars.joined(separator: ",")
+        }
+    }
 }

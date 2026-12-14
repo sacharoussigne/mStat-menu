@@ -13,11 +13,25 @@ enum MenuBarRenderer {
         }
     }
 
+    /// Renders once into a 2x bitmap. A drawing-handler image would be re-drawn for every
+    /// menu bar replicant (one per display) on each update.
     private static func make(width: CGFloat, _ draw: @escaping (NSRect) -> Void) -> NSImage {
-        let image = NSImage(size: NSSize(width: width, height: height), flipped: false) { rect in
-            draw(rect)
-            return true
+        let size = NSSize(width: width, height: height)
+        let scale: CGFloat = 2
+        guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(ceil(width * scale)),
+                                         pixelsHigh: Int(height * scale), bitsPerSample: 8, samplesPerPixel: 4,
+                                         hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+                                         bytesPerRow: 0, bitsPerPixel: 0),
+              let context = NSGraphicsContext(bitmapImageRep: rep) else {
+            return NSImage(size: size)
         }
+        rep.size = size
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = context
+        draw(NSRect(origin: .zero, size: size))
+        NSGraphicsContext.restoreGraphicsState()
+        let image = NSImage(size: size)
+        image.addRepresentation(rep)
         image.isTemplate = true
         return image
     }

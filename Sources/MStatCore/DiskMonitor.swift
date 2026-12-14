@@ -30,8 +30,9 @@ public final class DiskMonitor {
 
     public func sample() -> DiskSnapshot {
         var snap = DiskSnapshot()
-        // Volume capacity changes slowly: refresh every 30 s.
-        if Date().timeIntervalSince(lastVolumeRefresh) > 30 {
+        // Volume capacity changes slowly and the "important usage" value is an IPC to the
+        // CacheDelete daemon: refresh every 2 min.
+        if Date().timeIntervalSince(lastVolumeRefresh) > 120 {
             lastVolumes = Self.readVolumes()
             lastVolumeRefresh = Date()
         }

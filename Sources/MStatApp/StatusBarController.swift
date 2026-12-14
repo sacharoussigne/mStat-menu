@@ -14,9 +14,8 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         self.sampler = sampler
         super.init()
         syncVisibility()
-        sampler.objectWillChange
-            .receive(on: RunLoop.main)
-            .sink { [weak self] _ in self?.refreshLabels() }
+        sampler.didUpdate
+            .sink { [weak self] _ in self?.drawLabels() }
             .store(in: &cancellables)
         NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
             .receive(on: RunLoop.main)
@@ -42,22 +41,21 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
                 items[kind] = nil
             }
         }
-        refreshLabels()
+        drawLabels(force: true)
     }
 
-    private func refreshLabels() {
-        // objectWillChange fires before the new values are set: read them on the next run loop pass.
-        DispatchQueue.main.async { [weak self] in self?.drawLabels() }
-    }
+    /// Last drawn content per item: the image is rebuilt only when what it shows changes.
+    private var drawnKeys: [MetricKind: String] = [:]
 
-    private func drawLabels() {
+    private func drawLabels(force: Bool = false) {
         for (kind, item) in items {
-            item.button?.image = label(for: kind)
+            let style = MenuBarStyle.current(for: kind)
+            let content = content(for: kind)
+            let key = content.drawKey(style)
+            if !force, drawnKeys[kind] == key { continue }
+            drawnKeys[kind] = key
+            item.button?.image = MenuBarRenderer.image(style, content)
         }
-    }
-
-    private func label(for kind: MetricKind) -> NSImage {
-        MenuBarRenderer.image(.current(for: kind), content(for: kind))
     }
 
     private func content(for kind: MetricKind) -> MenuBarContent {
@@ -83,7 +81,8 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
             let temp = s.cpuAverage
             let fan = s.fans.first
             return MenuBarContent(
-                caption: fan.map { $0.rpm > 0 ? String(format: "%.0f rpm", $0.rpm) : "FAN OFF" } ?? "CPU",
+                // Rounded to 50 rpm: the reading jitters by a few rpm every tick, each change costs a redraw.
+                caption: fan.map { $0.rpm > 0 ? String(format: "%.0f rpm", ($0.rpm / 50).rounded() * 50) : "FAN OFF" } ?? "CPU",
                 value: temp.map { String(format: "%.0f°", $0) } ?? "–",
                 fraction: temp.map(Theme.temperatureFraction) ?? 0,
                 history: sampler.cpuTempHistory.values.map(Theme.temperatureFraction))
@@ -134,6 +133,12 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
     nonisolated func popoverDidClose(_ notification: Notification) {
         MainActor.assumeIsolated {
             sampler.detailsVisible = max(0, sampler.detailsVisible - 1)
+            // Drop the closed panel: a hidden SwiftUI hierarchy would still recompute on every tick.
+            if let closed = notification.object as? NSPopover,
+               let kind = popovers.first(where: { $0.value === closed })?.key {
+                closed.contentViewController = nil
+                popovers[kind] = nil
+            }
         }
     }
 }

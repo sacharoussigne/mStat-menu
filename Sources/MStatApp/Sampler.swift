@@ -58,7 +58,7 @@ final class SamplingEngine: @unchecked Sendable {
     func sample(includeProcesses: Bool, completion: @escaping @Sendable (Sample) -> Void) {
         queue.async { [self] in
             var s = Sample(cpu: cpu.sample(), memory: memory.sample(), disk: disk.sample(),
-                           sensors: sensors.sample(), gpu: gpu.sample(),
+                           sensors: sensors.sample(detailed: includeProcesses), gpu: gpu.sample(),
                            network: network.sample())
             if includeProcesses {
                 let list = processes.sample()
@@ -80,27 +80,30 @@ final class SamplingEngine: @unchecked Sendable {
 
 @MainActor
 final class Sampler: ObservableObject {
-    @Published private(set) var cpu = CPUSnapshot()
-    @Published private(set) var memory = MemorySnapshot()
-    @Published private(set) var disk = DiskSnapshot()
-    @Published private(set) var sensors = SensorsSnapshot()
-    @Published private(set) var topCPU: [ProcessUsage] = []
-    @Published private(set) var topMemory: [ProcessUsage] = []
-    @Published private(set) var topDisk: [ProcessUsage] = []
-    @Published private(set) var gpu: Double?
-    @Published private(set) var network = NetworkSnapshot()
-    @Published private(set) var uploadHistory = History()
-    @Published private(set) var downloadHistory = History()
+    private(set) var cpu = CPUSnapshot()
+    private(set) var memory = MemorySnapshot()
+    private(set) var disk = DiskSnapshot()
+    private(set) var sensors = SensorsSnapshot()
+    private(set) var topCPU: [ProcessUsage] = []
+    private(set) var topMemory: [ProcessUsage] = []
+    private(set) var topDisk: [ProcessUsage] = []
+    private(set) var gpu: Double?
+    private(set) var network = NetworkSnapshot()
+    private(set) var uploadHistory = History()
+    private(set) var downloadHistory = History()
 
-    @Published private(set) var cpuHistory = History()
-    @Published private(set) var cpuUserHistory = History()
-    @Published private(set) var cpuSystemHistory = History()
-    @Published private(set) var gpuHistory = History()
-    @Published private(set) var memoryHistory = History()
-    @Published private(set) var readHistory = History()
-    @Published private(set) var writeHistory = History()
-    @Published private(set) var cpuTempHistory = History()
-    @Published private(set) var fanHistory = History()
+    private(set) var cpuHistory = History()
+    private(set) var cpuUserHistory = History()
+    private(set) var cpuSystemHistory = History()
+    private(set) var gpuHistory = History()
+    private(set) var memoryHistory = History()
+    private(set) var readHistory = History()
+    private(set) var writeHistory = History()
+    private(set) var cpuTempHistory = History()
+    private(set) var fanHistory = History()
+
+    /// Fires once per tick, after all values are updated (menu bar redraw).
+    let didUpdate = PassthroughSubject<Void, Never>()
 
     /// Number of open detail panels. Process sampling runs only when > 0.
     var detailsVisible = 0
@@ -146,6 +149,9 @@ final class Sampler: ObservableObject {
     }
 
     private func apply(_ s: Sample) {
+        // One change notification per tick for SwiftUI, instead of one per property.
+        objectWillChange.send()
+        defer { didUpdate.send() }
         cpu = s.cpu
         memory = s.memory
         disk = s.disk

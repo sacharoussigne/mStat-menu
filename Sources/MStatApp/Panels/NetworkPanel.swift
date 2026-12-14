@@ -50,6 +50,7 @@ struct NetworkPanel: View {
         }
         .onAppear {
             location.onGranted = { [weak sampler] in sampler?.refreshNetworkDetails() }
+            sampler.refreshNetworkDetails()   // details refresh only every 30 s otherwise
         }
     }
 

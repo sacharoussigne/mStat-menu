@@ -106,6 +106,8 @@ public enum SMCDecoder {
 public final class SMC {
     private var connection: io_connect_t = 0
     private let lock = NSLock()
+    /// Key type and size never change: cache them to halve IOKit calls per read.
+    private var infoCache: [UInt32: SMCKeyInfo] = [:]
 
     public init?() {
         let service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("AppleSMC"))
@@ -140,7 +142,14 @@ public final class SMC {
     public func read(_ key: String) -> SMCValue? {
         lock.lock(); defer { lock.unlock() }
         let k = fourCC(key)
-        guard let info = keyInfo(k) else { return nil }
+        let info: SMCKeyInfo
+        if let cached = infoCache[k] {
+            info = cached
+        } else {
+            guard let fetched = keyInfo(k) else { return nil }
+            infoCache[k] = fetched
+            info = fetched
+        }
         var input = SMCParamStruct()
         input.key = k
         input.keyInfo.dataSize = info.dataSize
