@@ -56,6 +56,7 @@ private struct Sidebar: View {
     var accent: Color
     @EnvironmentObject private var store: LayoutStore
     @EnvironmentObject private var router: SettingsRouter
+    @State private var drag = ReorderDrag<MetricKind>()
 
     var body: some View {
         VStack(spacing: 10) {
@@ -63,15 +64,11 @@ private struct Sidebar: View {
             tile(.general, symbol: "gearshape.fill", title: "Général")
             tile(.themes, symbol: "paintpalette.fill", title: "Thèmes")
             Capsule().fill(Color.white.opacity(0.12)).frame(width: 32, height: 2).padding(.vertical, 4)
-            ForEach(store.layout.modules) { m in
+            let modules = store.layout.modules
+            ForEach(Array(modules.enumerated()), id: \.element.kind) { index, m in
                 tile(.module(m.kind), symbol: m.kind.symbol, title: m.kind.title, enabled: m.enabled)
-                    .draggable(m.kind.rawValue)
-                    .dropDestination(for: String.self) { items, _ in
-                        guard let raw = items.first, let dragged = MetricKind(rawValue: raw),
-                              let from = store.layout.modules.firstIndex(where: { $0.kind == dragged }),
-                              let to = store.layout.modules.firstIndex(where: { $0.kind == m.kind }) else { return false }
-                        store.moveModules(from: IndexSet(integer: from), to: to > from ? to + 1 : to)
-                        return true
+                    .reorderable(id: m.kind, index: index, count: modules.count, pitch: 62, drag: $drag) { from, to in
+                        store.moveModules(from: IndexSet(integer: from), to: ReorderMath.moveDestination(from: from, to: to))
                     }
             }
             Spacer()
@@ -439,13 +436,15 @@ private struct SectionsCard: View {
     let kind: MetricKind
     var accent: Color
     @EnvironmentObject private var store: LayoutStore
+    @State private var drag = ReorderDrag<SectionID>()
 
     var body: some View {
         SettingsCard(title: "Sections du panneau", accent: accent) {
             Text("Les données d'une section masquée ne sont pas collectées.")
                 .font(.system(size: 11.5)).foregroundStyle(.white.opacity(0.5))
+            let sections = store.module(kind).sections
             VStack(spacing: 6) {
-                ForEach(store.module(kind).sections, id: \.id) { s in
+                ForEach(Array(sections.enumerated()), id: \.element.id) { index, s in
                     HStack(spacing: 10) {
                         Image(systemName: "line.3.horizontal")
                             .foregroundStyle(.white.opacity(0.35))
@@ -458,16 +457,10 @@ private struct SectionsCard: View {
                     }
                     .padding(.horizontal, 10)
                     .frame(height: 38)
-                    .background(RoundedRectangle(cornerRadius: 9).fill(SettingsStyle.row))
+                    .background(RoundedRectangle(cornerRadius: 9).fill(Color(white: drag.id == s.id ? 0.2 : 0.14)))
                     .contentShape(Rectangle())
-                    .draggable(s.id.rawValue)
-                    .dropDestination(for: String.self) { items, _ in
-                        let sections = store.module(kind).sections
-                        guard let raw = items.first, let dragged = SectionID(rawValue: raw),
-                              let from = sections.firstIndex(where: { $0.id == dragged }),
-                              let to = sections.firstIndex(where: { $0.id == s.id }) else { return false }
-                        store.moveSections(from: IndexSet(integer: from), to: to > from ? to + 1 : to, in: kind)
-                        return true
+                    .reorderable(id: s.id, index: index, count: sections.count, pitch: 44, drag: $drag) { from, to in
+                        store.moveSections(from: IndexSet(integer: from), to: ReorderMath.moveDestination(from: from, to: to), in: kind)
                     }
                 }
             }

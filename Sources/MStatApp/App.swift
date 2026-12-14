@@ -43,7 +43,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             window.styleMask = [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView]
             window.titlebarAppearsTransparent = true
             window.titleVisibility = .hidden
-            window.isMovableByWindowBackground = true
+            // Not movable by background: it would steal drags meant to reorder sections, elements and modules.
+            window.isMovableByWindowBackground = false
             window.backgroundColor = NSColor(white: 0.075, alpha: 1)
             window.appearance = NSAppearance(named: .darkAqua)
             window.setContentSize(NSSize(width: 960, height: 680))
