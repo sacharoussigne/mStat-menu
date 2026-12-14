@@ -43,7 +43,8 @@ public enum MemoryMath {
         m.wired = p.wired * pageSize
         m.compressed = p.compressor * pageSize
         m.cached = (p.external + p.purgeable) * pageSize
-        m.free = total > m.used ? total - m.used : 0
+        // Cached files are listed on their own: they are not part of "free".
+        m.free = total > m.used + m.cached ? total - m.used - m.cached : 0
         return m
     }
 }

@@ -1,4 +1,5 @@
 import Foundation
+import MStatCore
 
 enum Fmt {
     static func percent(_ f: Double) -> String { String(format: "%.0f %%", safe(f) * 100) }
@@ -7,11 +8,11 @@ enum Fmt {
     static func percentNumber(_ f: Double) -> String { String(format: "%.0f", safe(f) * 100) }
 
     static func bytes(_ b: UInt64) -> String {
-        ByteCountFormatter.string(fromByteCount: Int64(clamping: b), countStyle: .memory)
+        ByteFormat.string(b, binary: true)
     }
 
     static func diskBytes(_ b: UInt64) -> String {
-        ByteCountFormatter.string(fromByteCount: Int64(clamping: b), countStyle: .file)
+        ByteFormat.string(b, binary: false)
     }
 
     static func rate(_ bps: Double) -> String {

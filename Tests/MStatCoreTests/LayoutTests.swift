@@ -68,7 +68,7 @@ import Testing
         #expect(n.sensors)          // sensors item shows temperature + fan
         #expect(n.network)          // network item shows rates
         #expect(!n.gpu)
-        #expect(!n.diskIO)          // SSD item shows occupancy only
+        #expect(n.diskIO)           // disk module shown: activity history kept
         #expect(!n.processes)
         #expect(!n.sensorsDetailed)
     }

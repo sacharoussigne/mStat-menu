@@ -127,3 +127,20 @@ import Testing
         #expect(SMCEncoder.uint8(1) == [1])
     }
 }
+
+@Suite struct ByteFormatAndFreeTests {
+    @Test func frenchUnits() {
+        #expect(ByteFormat.string(13_540_000_000, binary: false) == "13,54 Go")
+        #expect(ByteFormat.string(4 * 1_073_741_824 + 96_636_764, binary: true) == "4,09 Go")
+        #expect(ByteFormat.string(512, binary: true) == "512 o")
+        #expect(ByteFormat.string(1_500_000, binary: false) == "1,50 Mo")
+    }
+
+    @Test func freeExcludesCache() {
+        let pages = VMPageCounts(free: 0, active: 0, inactive: 0, speculative: 0, wired: 100,
+                                 compressor: 100, internalPages: 200, external: 100, purgeable: 0)
+        let m = MemoryMath.snapshot(pages: pages, pageSize: 1, total: 1000)
+        #expect(m.used == 400 && m.cached == 100 && m.free == 500)
+        #expect(m.used + m.cached + m.free == m.total)
+    }
+}

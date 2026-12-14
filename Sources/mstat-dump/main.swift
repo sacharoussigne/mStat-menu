@@ -45,9 +45,12 @@ for f in s.fans {
 print("\nHID sensors:")
 for h in SensorsMonitor.hidTemperatures() { print(String(format: "  %@: %.1f °C", h.name, h.celsius)) }
 
-let top = processes.sample().sorted { $0.cpu > $1.cpu }.prefix(5)
-print("\nTop CPU:")
-for p in top { print(String(format: "  %6.1f%%  %@", p.cpu * 100, p.name)) }
+let top = ProcessAggregator.byOwner(processes.sample()).sorted { $0.cpu > $1.cpu }.prefix(8)
+print("\nTop CPU (by application):")
+for p in top {
+    print(String(format: "  %6.1f%%  %@%@", p.cpu * 100, p.name, p.count > 1 ? " ×\(p.count)" : ""),
+          p.appPath.map { "  [\($0)]" } ?? "")
+}
 
 let network = NetworkMonitor()
 _ = network.sample()

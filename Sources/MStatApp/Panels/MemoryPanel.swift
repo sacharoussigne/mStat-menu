@@ -55,6 +55,10 @@ struct MemoryPanel: View {
             ForEach(sampler.topMemory) { p in
                 ProcessRow(process: p, values: [Fmt.bytes(p.memory)])
             }
+            Text("Comme le Moniteur d'activité : inclut la mémoire compressée et le swap, donc le total peut dépasser la RAM.")
+                .font(.system(size: 10.5))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
     
     }

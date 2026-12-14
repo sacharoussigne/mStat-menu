@@ -42,19 +42,18 @@ struct CapsuleBar: View {
 
 @MainActor
 enum AppIcons {
-    private static var cache: [Int32: NSImage] = [:]
+    private static var cache: [String: NSImage] = [:]
     private static let generic = NSWorkspace.shared.icon(for: .unixExecutable)
 
-    static func icon(for pid: Int32) -> NSImage {
-        if let cached = cache[pid] { return cached }
-        let icon = NSRunningApplication(processIdentifier: pid)?.icon ?? generic
+    /// Application icon when the entry belongs to an app, else the running process icon or a generic one.
+    static func icon(for process: ProcessUsage) -> NSImage {
+        let key = process.appPath ?? "pid:\(process.pid)"
+        if let cached = cache[key] { return cached }
+        let icon = process.appPath.map { NSWorkspace.shared.icon(forFile: $0) }
+            ?? NSRunningApplication(processIdentifier: process.pid)?.icon ?? generic
         if cache.count > 300 { cache.removeAll() }
-        cache[pid] = icon
+        cache[key] = icon
         return icon
-    }
-
-    static func name(for process: ProcessUsage) -> String {
-        NSRunningApplication(processIdentifier: process.pid)?.localizedName ?? process.name
     }
 }
 
@@ -65,10 +64,16 @@ struct ProcessRow: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Image(nsImage: AppIcons.icon(for: process.pid))
+            Image(nsImage: AppIcons.icon(for: process))
                 .resizable()
                 .frame(width: 16, height: 16)
-            Text(AppIcons.name(for: process)).lineLimit(1).truncationMode(.tail)
+            Text(process.name).lineLimit(1).truncationMode(.tail)
+            if process.count > 1 {
+                Text("×\(process.count)")
+                    .font(.system(size: 10.5).monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .help("\(process.count) processus regroupés")
+            }
             Spacer(minLength: 6)
             ForEach(Array(values.enumerated()), id: \.offset) { _, v in
                 Text(v).monospacedDigit().frame(minWidth: 52, alignment: .trailing)

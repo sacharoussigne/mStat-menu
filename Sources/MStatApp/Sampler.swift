@@ -65,7 +65,8 @@ final class SamplingEngine: @unchecked Sendable {
                            gpu: needs.gpu ? gpu.sample() : nil,
                            network: needs.network ? network.sample() : nil)
             if needs.processes {
-                let list = processes.sample()
+                // Helpers and XPC services merged into their application.
+                let list = ProcessAggregator.byOwner(processes.sample())
                 if processesWereSampled {
                     s.topCPU = Array(list.sorted { $0.cpu > $1.cpu }.prefix(6))
                     s.topDisk = Array(list.filter { $0.diskRead + $0.diskWrite > 0 }

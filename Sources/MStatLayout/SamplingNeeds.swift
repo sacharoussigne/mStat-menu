@@ -25,7 +25,9 @@ public struct SamplingNeeds: Equatable, Sendable {
         needs.sensors = metrics.contains(where: \.usesSensors)
         needs.gpu = metrics.contains(.gpuUsage)
         needs.network = metrics.contains(where: \.usesNetwork)
-        needs.diskIO = metrics.contains(where: \.usesDiskIO)
+        // Disk I/O counters are cheap: always read while the disk module is shown, so its
+        // activity graph has history when the panel opens.
+        needs.diskIO = metrics.contains(where: \.usesDiskIO) || layout.module(.disk).enabled
 
         guard let open = openPanel else { return needs }
         let module = layout.module(open)

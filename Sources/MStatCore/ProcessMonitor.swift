@@ -9,6 +9,22 @@ public struct ProcessUsage: Sendable, Identifiable {
     public var memory: UInt64     // physical footprint, bytes
     public var diskRead: Double = 0   // bytes per second
     public var diskWrite: Double = 0  // bytes per second
+    /// Application the process belongs to (outermost .app), nil for plain processes.
+    public var appPath: String?
+    /// Processes merged into this entry (see ProcessAggregator).
+    public var count = 1
+
+    public init(pid: Int32, name: String, cpu: Double, memory: UInt64, diskRead: Double = 0, diskWrite: Double = 0,
+                appPath: String? = nil, count: Int = 1) {
+        self.pid = pid
+        self.name = name
+        self.cpu = cpu
+        self.memory = memory
+        self.diskRead = diskRead
+        self.diskWrite = diskWrite
+        self.appPath = appPath
+        self.count = count
+    }
 }
 
 public enum RateMath {
@@ -24,6 +40,7 @@ public final class ProcessMonitor {
     private var lastCPUTime: [Int32: UInt64] = [:]   // nanoseconds
     private var lastDiskIO: [Int32: (read: UInt64, write: UInt64)] = [:]
     private var lastSample: UInt64 = 0
+    private let owners = ProcessOwnerResolver()
     private let timebase: mach_timebase_info_data_t = {
         var tb = mach_timebase_info_data_t()
         mach_timebase_info(&tb)
@@ -61,7 +78,9 @@ public final class ProcessMonitor {
             }
             let io = (read: info.ri_diskio_bytesread, write: info.ri_diskio_byteswritten)
             diskIO[pid] = io
-            var usage = ProcessUsage(pid: pid, name: Self.name(of: pid), cpu: cpu, memory: info.ri_phys_footprint)
+            let owner = owners.owner(pid: pid, processName: Self.name(of: pid))
+            var usage = ProcessUsage(pid: pid, name: owner.name, cpu: cpu, memory: info.ri_phys_footprint,
+                                     appPath: owner.appPath)
             if lastSample != 0, let prev = lastDiskIO[pid] {
                 usage.diskRead = RateMath.rate(from: prev.read, to: io.read, seconds: elapsedSec)
                 usage.diskWrite = RateMath.rate(from: prev.write, to: io.write, seconds: elapsedSec)
@@ -70,6 +89,7 @@ public final class ProcessMonitor {
         }
         lastCPUTime = times
         lastDiskIO = diskIO
+        owners.prune(keeping: Set(times.keys))
         lastSample = now
         return result
     }
