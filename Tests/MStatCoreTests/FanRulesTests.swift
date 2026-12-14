@@ -103,3 +103,22 @@ import Testing
         #expect(NumberInput.parse("", range: 30...105) == nil)
     }
 }
+
+@Suite struct MacOSFloorOptionTests {
+    @Test func floorCanBeDisabled() {
+        var a = FanArbiter()
+        // macOS runs at 4000, rule wants 3000: applied anyway when the floor is off.
+        #expect(a.update(demand: 3000, actualRPM: 4000, emergency: false, respectFloor: false) == .manual(3000))
+        // Below the first tier macOS still takes over.
+        #expect(a.update(demand: nil, actualRPM: 3000, emergency: false, respectFloor: false) == .automatic)
+    }
+
+    @Test func defaultKeepsFloorAndOldSettingsDecode() throws {
+        #expect(FanSettings().keepsMacOSFloor)
+        let old = #"{"enabled":true,"rules":[],"hysteresis":3,"emergencyCelsius":95}"#
+        #expect(FanSettings.load(Data(old.utf8)).keepsMacOSFloor)
+        var s = FanSettings()
+        s.respectMacOSFloor = false
+        #expect(!FanSettings.load(try #require(s.encoded())).keepsMacOSFloor)
+    }
+}

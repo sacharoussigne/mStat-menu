@@ -69,6 +69,10 @@ public struct FanSettings: Codable, Equatable, Sendable {
     public var hysteresis: Double
     /// Hottest CPU sensor at or above this → fan at maximum, whatever the rules.
     public var emergencyCelsius: Double
+    /// nil = true: rules never make a fan slower than macOS would (see `FanArbiter`).
+    public var respectMacOSFloor: Bool?
+
+    public var keepsMacOSFloor: Bool { respectMacOSFloor ?? true }
 
     public init(enabled: Bool = false, rules: [FanRule] = [], hysteresis: Double = 3, emergencyCelsius: Double = 95) {
         self.enabled = enabled
@@ -162,10 +166,17 @@ public struct FanArbiter: Equatable, Sendable {
 
     public init() {}
 
-    public mutating func update(demand: Double?, actualRPM: Double, emergency: Bool) -> Command {
+    /// - Parameter respectFloor: false = the rule's speed is applied as is, even below macOS.
+    public mutating func update(demand: Double?, actualRPM: Double, emergency: Bool,
+                                respectFloor: Bool = true) -> Command {
         guard let demand else {
             isManual = false
             return .automatic
+        }
+        guard respectFloor || emergency else {
+            isManual = true
+            floor = 0
+            return .manual(demand)
         }
         if !isManual {
             guard emergency || demand > actualRPM + margin else { return .automatic }

@@ -24,6 +24,7 @@ struct FansPage: View {
                 .padding(.top, 36)
 
                 ServiceCard(accent: accent)
+                SafetyCard(accent: accent)
                 StatusCard(accent: accent)
                 RulesSection(accent: accent)
                     .opacity(fans.settings.enabled ? 1 : 0.55)
@@ -91,6 +92,48 @@ private struct ServiceCard: View {
         case let .failed(message): message
         case .outdated: "Le service ne correspond plus à cette version de mStat."
         default: nil
+        }
+    }
+}
+
+// MARK: - Safety
+
+/// "Never below macOS" switch, on by default; turning it off asks for confirmation.
+private struct SafetyCard: View {
+    var accent: Color
+    @EnvironmentObject private var fans: FanController
+    @State private var confirmDisable = false
+
+    private static let warning = Color(hex: "#FF9E33")!
+
+    var body: some View {
+        let keepsFloor = fans.settings.keepsMacOSFloor
+        SettingsCard(title: "Sécurité", accent: accent) {
+            settingRow("Ne jamais descendre sous la vitesse de macOS",
+                       detail: "Si macOS veut un ventilateur plus rapide que ta règle, c'est macOS qui l'emporte.") {
+                Toggle("", isOn: Binding(get: { keepsFloor }, set: { on in
+                    if on { fans.update { $0.respectMacOSFloor = nil } } else { confirmDisable = true }
+                }))
+                .toggleStyle(PillToggleStyle(accent: accent)).fixedSize()
+            }
+            if !keepsFloor {
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Self.warning)
+                    Text("Désactivé : tes règles imposent leur vitesse, même plus basse que celle de macOS. Un réglage trop bas peut faire chauffer ton Mac et réduire ses performances. Le seuil d'urgence (\(Int(fans.settings.emergencyCelsius)) °C → vitesse max) reste actif.")
+                        .font(.system(size: 12))
+                        .foregroundStyle(.white.opacity(0.85))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(12)
+                .background(RoundedRectangle(cornerRadius: 10).fill(Self.warning.opacity(0.12)))
+                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Self.warning.opacity(0.45)))
+            }
+        }
+        .alert("Ignorer la vitesse choisie par macOS ?", isPresented: $confirmDisable) {
+            Button("Annuler", role: .cancel) {}
+            Button("Ignorer macOS", role: .destructive) { fans.update { $0.respectMacOSFloor = false } }
+        } message: {
+            Text("Tes règles pourront faire tourner les ventilateurs moins vite que macOS ne le ferait. Si elles sont trop basses, ton Mac peut chauffer davantage et ralentir pour se protéger. Sous le premier palier d'une règle, macOS garde la main, et au-delà de \(Int(fans.settings.emergencyCelsius)) °C le ventilateur passe au maximum.")
         }
     }
 }

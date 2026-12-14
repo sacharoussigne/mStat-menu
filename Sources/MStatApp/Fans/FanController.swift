@@ -143,7 +143,8 @@ final class FanController: ObservableObject {
                                                 temperature: { self.temperature($0, in: snap) },
                                                 cpuMax: snap.cpuMax, fanMax: fan.maxRPM)
                 var arbiter = arbiters[fan.id] ?? FanArbiter()
-                let command = arbiter.update(demand: decision.rpm, actualRPM: fan.rpm, emergency: decision.emergency)
+                let command = arbiter.update(demand: decision.rpm, actualRPM: fan.rpm, emergency: decision.emergency,
+                                             respectFloor: settings.keepsMacOSFloor)
                 arbiters[fan.id] = arbiter
                 send(command, fan: fan.id)
                 if case let .manual(rpm) = command {
