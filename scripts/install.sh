@@ -23,7 +23,7 @@ sha="$(sed -n 's/.*"sha256" *: *"\([^"]*\)".*/\1/p' "$tmp/latest.json")"
 version="$(sed -n 's/.*"version" *: *"\([^"]*\)".*/\1/p' "$tmp/latest.json")"
 [ -n "$url" ] && [ -n "$sha" ] || { echo "Could not read the release description." >&2; exit 1; }
 
-echo "Downloading mStat $version…"
+echo "Downloading mStat ${version}…"
 curl -fsSL "$url" -o "$tmp/mStat.zip"
 echo "$sha  $tmp/mStat.zip" | shasum -a 256 -c - >/dev/null || { echo "Checksum mismatch, aborting." >&2; exit 1; }
 
@@ -43,4 +43,4 @@ else
 fi
 
 open "$dest/mStat.app"
-echo "mStat $version installed in $dest. Look for it in the menu bar."
+echo "mStat ${version} installed in ${dest}. Look for it in the menu bar."
