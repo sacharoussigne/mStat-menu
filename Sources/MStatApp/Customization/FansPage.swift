@@ -26,6 +26,7 @@ struct FansPage: View {
                 ServiceCard(accent: accent)
                 SafetyCard(accent: accent)
                 StatusCard(accent: accent)
+                CalibrationCard(accent: accent)
                 RulesSection(accent: accent)
                     .opacity(fans.settings.enabled ? 1 : 0.55)
             }
@@ -135,6 +136,41 @@ private struct SafetyCard: View {
         } message: {
             Text("Tes règles pourront faire tourner les ventilateurs moins vite que macOS ne le ferait. Si elles sont trop basses, ton Mac peut chauffer davantage et ralentir pour se protéger. Sous le premier palier d'une règle, macOS garde la main, et au-delà de \(Int(fans.settings.emergencyCelsius)) °C le ventilateur passe au maximum.")
         }
+    }
+}
+
+// MARK: - Calibration
+
+private struct CalibrationCard: View {
+    var accent: Color
+    @EnvironmentObject private var fans: FanController
+    @EnvironmentObject private var calibrations: CalibrationStore
+
+    var body: some View {
+        SettingsCard(title: "Étalonnage", accent: accent) {
+            settingRow("Courbe sur mesure", detail: summary) {
+                Button("Lancer l'étalonnage…") { NotificationCenter.default.post(name: .openCalibration, object: nil) }
+                    .buttonStyle(SoftButtonStyle(tint: accent, prominent: true))
+                    .disabled(fans.service != .ready)
+            }
+            Text("mStat écoute la pièce, fait chauffer la puce et essaie plusieurs vitesses pour trouver la courbe la plus silencieuse qui tient ta température cible. Relancé plus tard, il indique si le Mac a besoin d'un nettoyage.")
+                .font(.system(size: 11.5)).foregroundStyle(.white.opacity(0.55))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var summary: String {
+        guard let last = calibrations.history.latest else { return "Aucun étalonnage pour l'instant (~25 min)" }
+        var text = "Dernier : \(last.date.formatted(date: .abbreviated, time: .omitted))"
+        if let wear = calibrations.wear(of: last) {
+            let suffix = switch wear.level {
+            case .good: " · refroidissement OK"
+            case .watch: " · à surveiller"
+            case .clean: " · nettoyage conseillé"
+            }
+            text += suffix
+        }
+        return text
     }
 }
 
@@ -374,7 +410,7 @@ private struct TierRow: View {
 }
 
 /// Temperature → rpm curve of a rule, with the current temperature marked.
-private struct CurvePreview: View {
+struct CurvePreview: View {
     let rule: FanRule
     let current: Double?
     let minRPM: Double

@@ -144,3 +144,11 @@ import Testing
         #expect(m.used + m.cached + m.free == m.total)
     }
 }
+
+@Suite struct AirflowGroupTests {
+    @Test func ambientKeysHaveTheirGroup() {
+        #expect(SensorGroup.forSMCKey("TAOL") == .airflow)
+        #expect(SensorGroup.forSMCKey("TaLR") == .airflow)
+        #expect(SensorGroup.forSMCKey("TB0T") == .battery)
+    }
+}

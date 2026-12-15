@@ -43,6 +43,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>NSHumanReadableCopyright</key><string>MIT License · github.com/sacharoussigne/mStat-menu</string>
   <key>NSLocationWhenInUseUsageDescription</key><string>Afficher le nom du réseau Wi-Fi.</string>
   <key>NSLocationUsageDescription</key><string>Afficher le nom du réseau Wi-Fi.</string>
+  <key>NSMicrophoneUsageDescription</key><string>Mesurer le bruit des ventilateurs pendant l'étalonnage (rien n'est enregistré).</string>
 </dict>
 </plist>
 PLIST

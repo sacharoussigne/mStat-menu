@@ -8,6 +8,7 @@ public enum SensorGroup: String, CaseIterable, Sendable {
     case ssd = "SSD"
     case battery = "Batterie"
     case wireless = "Wi-Fi"
+    case airflow = "Air ambiant"
     case other = "Autres"
 
     /// Stable identifier stored in fan rules ("cpuPerformance", "gpu", …).
@@ -23,6 +24,7 @@ public enum SensorGroup: String, CaseIterable, Sendable {
         if key.hasPrefix("TH") { return .ssd }
         if key.hasPrefix("TB") { return .battery }
         if key.hasPrefix("TW") { return .wireless }
+        if key.hasPrefix("TA") || key.hasPrefix("Ta") { return .airflow }
         return .other
     }
 }

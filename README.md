@@ -30,6 +30,9 @@ Screenshots: add images to docs/images/ and uncomment.
 - **Fan control**: rules that speed fans up from the sensor of your choice, with several tiers each
   (steps or smooth curve, 3 °C hysteresis). The fan follows the most demanding rule and never runs
   slower than macOS would; above 95 °C on the CPU it goes to maximum.
+- **Fan calibration**: an assistant listens to the room, heats the chip on purpose and tries several fan
+  speeds, then builds the quietest rule that keeps your target temperature. Re-run later, it compares with
+  the first calibration and tells when the Mac needs dusting or new thermal paste.
 - **Themes**: eight color themes, colored or monochrome menu bar, per-module and per-element colors,
   light / dark / automatic panels.
 - **Light on resources**: about 1 % CPU at idle. Data that nothing displays is not collected at all
@@ -99,6 +102,9 @@ checksum does not match. Automatic checks can be turned off in **Réglages › G
   installed only when you click *Installer* in **Réglages › Ventilateurs**. It accepts commands only from mStat
   signed with the same certificate, and gives the fans back to macOS when mStat quits or stops answering for 10 s.
   Remove it from the same page or with `scripts/uninstall-helper.sh`.
+- The microphone is used only during a fan calibration you start, to measure noise levels. No audio is
+  recorded or sent; only levels relative to the room are kept in the calibration history
+  (`~/Library/Application Support/mStat/calibrations.json`).
 - macOS hides the Wi-Fi network name unless the app has location permission; mStat asks for it
   only when you click *Afficher le nom*, and uses it for nothing else.
 

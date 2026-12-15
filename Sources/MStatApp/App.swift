@@ -10,6 +10,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let updater = Updater()
     private var whatsNew: WhatsNewController!
     private var fanController: FanController!
+    private let calibrationStore = CalibrationStore()
+    private var calibrationRunner: CalibrationRunner!
+    private let calibrationWindow = CalibrationWindowController()
     private var statusBar: StatusBarController!
     private var settingsWindow: NSWindow?
 
@@ -19,6 +22,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         store = LayoutStore()
         sampler = Sampler()
         fanController = FanController(sampler: sampler)
+        calibrationRunner = CalibrationRunner(sampler: sampler, fans: fanController, store: calibrationStore)
+        NotificationCenter.default.addObserver(forName: .openCalibration, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.showCalibration() }
+        }
         statusBar = StatusBarController(sampler: sampler, store: store, updater: updater, fans: fanController)
         updater.start()
         whatsNew = WhatsNewController { [weak self] in
@@ -43,8 +50,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
     }
 
+    private func showCalibration() {
+        let accent = Theme.preset(store.layout.themeID).accent
+        calibrationWindow.show(CalibrationView(accent: accent)
+            .environmentObject(calibrationRunner).environmentObject(calibrationStore)
+            .environmentObject(fanController).environmentObject(sampler))
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
         store?.flush()
+        calibrationRunner?.stop()
         fanController?.shutdown()
     }
 
@@ -53,6 +68,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if settingsWindow == nil {
             let root = SettingsView().environmentObject(store).environmentObject(sampler)
                 .environmentObject(router).environmentObject(updater).environmentObject(fanController)
+                .environmentObject(calibrationStore)
             let window = NSWindow(contentViewController: NSHostingController(rootView: root))
             window.title = "Réglages mStat"
             window.styleMask = [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView]

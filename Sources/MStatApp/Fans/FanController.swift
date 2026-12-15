@@ -34,7 +34,10 @@ final class FanController: ObservableObject {
     @Published private(set) var fans: [FanStatus] = []
 
     private let sampler: Sampler
-    private let client = FanHelperClient()
+    /// Also used by the calibration, which drives the fans itself while rules are paused.
+    let client = FanHelperClient()
+    /// Rules suspended (calibration running): no command is sent.
+    private(set) var paused = false
     private let evaluator = FanEvaluator()
     private var arbiters: [Int: FanArbiter] = [:]
     private var lastCommand: [Int: FanArbiter.Command] = [:]
@@ -138,7 +141,7 @@ final class FanController: ObservableObject {
         for fan in snap.fans {
             var status = FanStatus(id: fan.id, rpm: fan.rpm, minRPM: fan.minRPM, maxRPM: fan.maxRPM,
                                    manual: false, target: nil, ruleName: nil, emergency: false)
-            if isActive {
+            if isActive && !paused {
                 let decision = evaluator.decide(fan: fan.id, settings: settings,
                                                 temperature: { self.temperature($0, in: snap) },
                                                 cpuMax: snap.cpuMax, fanMax: fan.maxRPM)
@@ -170,6 +173,20 @@ final class FanController: ObservableObject {
         case .automatic:
             if previous != nil, previous != .automatic { Task { _ = await client.setAutomatic(fan) } }
         }
+    }
+
+    /// Suspends the rules; the caller drives the fans through `client` until `resume()`.
+    func pause() {
+        paused = true
+        arbiters = [:]
+        lastCommand = [:]
+    }
+
+    func resume() {
+        paused = false
+        arbiters = [:]
+        lastCommand = [:]
+        sampler.tick()
     }
 
     private func releaseAll() async {
